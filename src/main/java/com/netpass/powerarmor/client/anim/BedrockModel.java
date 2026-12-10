@@ -154,7 +154,11 @@ public final class BedrockModel {
                 origin[0], origin[1], origin[2], size[0], size[1], size[2], 0, 0, 0, false,
                 description.get("texture_width").getAsFloat(), description.get("texture_height").getAsFloat(),
                 java.util.EnumSet.allOf(net.minecraft.core.Direction.class));
-        return new Cube(readVec(cube.get("pivot"), 0), readVec(cube.get("rotation"), 0), mesh);
+        // Bedrock exports X-mirrored model coordinates. Convert the cube's local rotation once at load time.
+        float[] rotation = readVec(cube.get("rotation"), 0);
+        rotation[0] = -rotation[0];
+        rotation[2] = -rotation[2];
+        return new Cube(readVec(cube.get("pivot"), 0), rotation, mesh);
     }
 
     private static float[] readVec(JsonElement element, float fallback) {

@@ -159,6 +159,10 @@ public final class SuitActions {
         }
         // Входить можно только в свободный костюм, иначе ванильный startRiding
         // молча высадит предыдущего игрока.
+        if (suit.servicing()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
+            return false;
+        }
         if (suit.isOccupied()) {
             player.displayClientMessage(Component.translatable("message.powerarmor.occupied")
                     .withStyle(ChatFormatting.GRAY), true);
@@ -316,6 +320,14 @@ public final class SuitActions {
 
     public static boolean chargeSuit(Player player, PowerArmorEntity suit, ItemStack cell, InteractionHand hand) {
         if (!(cell.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem powerCell)) return false;
+        if (suit.isOccupied() || !suit.atRearSocket(player)) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.rear_socket"), true);
+            return false;
+        }
+        if (suit.servicing()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
+            return false;
+        }
         ArmorSettings settings = ArmorSettings.get();
         int capacity = settings.maxBattery();
         SuitState before = suit.getSuitState();
@@ -325,12 +337,10 @@ public final class SuitActions {
                     .withStyle(ChatFormatting.GRAY), true);
             return false;
         }
-        suit.setSuitState(after);
-        if (suit.pilotedBy(player)) {
-            SuitAttributes.apply(player, settings, after, true);
-        }
-        finishCharge(player, suit.level(), suit.blockPosition());
+        suit.startService(cell.is(PAItems.FUSION_CORE.get()), player, hand);
         consumeCell(player, cell, hand);
+        player.swing(hand, true);
+        player.displayClientMessage(Component.translatable("message.powerarmor.inserting"), true);
         return true;
     }
 

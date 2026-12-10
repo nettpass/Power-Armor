@@ -10,10 +10,17 @@ public final class SuitMeshRenderer {
     private SuitMeshRenderer() {}
 
     public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
-                              BedrockAnimation animation, double time, int light, float scale) {
+                              BedrockAnimation animation, double time, int light, float scale, boolean coreVisible) {
+        render(pose, vertices, model, animation, time, null, 0, 1, light, scale, coreVisible);
+    }
+
+    public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
+                              BedrockAnimation animation, double time, BedrockAnimation outgoing, double outgoingTime,
+                              float mix, int light, float scale, boolean coreVisible) {
         for (var bone : model.bones()) {
+            if (!coreVisible && bone.name().equals("core")) continue;
             pose.pushPose();
-            animate(pose, model, bone, animation, time, scale);
+            animate(pose, model, bone, animation, time, outgoing, outgoingTime, mix, scale);
             drawBone(pose, vertices, bone, light, scale);
             pose.popPose();
         }
@@ -28,15 +35,24 @@ public final class SuitMeshRenderer {
         }
     }
 
-    private static void animate(PoseStack pose, BedrockModel model, BedrockModel.Bone bone,
-                                BedrockAnimation clip, double time, float scale) {
+    public static void animate(PoseStack pose, BedrockModel model, BedrockModel.Bone bone,
+                                BedrockAnimation clip, double time, BedrockAnimation outgoing, double outgoingTime, float mix, float scale) {
         if (clip == null) return;
-        if (bone.parent() != null) animate(pose, model, model.bone(bone.parent()), clip, time, scale);
+        if (bone.parent() != null) animate(pose, model, model.bone(bone.parent()), clip, time, outgoing, outgoingTime, mix, scale);
         float[] motion = new float[3];
-        clip.sample(bone.name(), BedrockAnimation.Channel.POSITION, time, motion);
+        sample(bone.name(), BedrockAnimation.Channel.POSITION, clip, time, outgoing, outgoingTime, mix, motion);
         pose.translate(motion[0] * scale, motion[1] * scale, motion[2] * scale);
-        clip.sample(bone.name(), BedrockAnimation.Channel.ROTATION, time, motion);
+        sample(bone.name(), BedrockAnimation.Channel.ROTATION, clip, time, outgoing, outgoingTime, mix, motion);
         rotateAt(pose, bone.pivot(), motion, scale);
+    }
+
+    private static void sample(String bone, BedrockAnimation.Channel channel, BedrockAnimation clip, double time,
+                               BedrockAnimation outgoing, double outgoingTime, float mix, float[] result) {
+        clip.sample(bone, channel, time, result);
+        if (mix >= 1 || outgoing == null) return;
+        float[] previous = new float[3];
+        outgoing.sample(bone, channel, outgoingTime, previous);
+        for (int i = 0; i < 3; i++) result[i] = net.minecraft.util.Mth.lerp(mix, previous[i], result[i]);
     }
 
     private static void rotateAt(PoseStack pose, float[] pivot, float[] degrees, float scale) {

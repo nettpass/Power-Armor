@@ -83,7 +83,7 @@ public final class SuitAssets {
         return byName(name);
     }
 
-    private static BedrockAnimation byName(String name) {
+    public static BedrockAnimation byName(String name) {
         return BY_POSE.computeIfAbsent(name, key -> {
             BedrockAnimation found = animations().get(key);
             if (found == null) {

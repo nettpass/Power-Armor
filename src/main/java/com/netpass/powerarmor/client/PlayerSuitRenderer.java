@@ -30,8 +30,6 @@ public final class PlayerSuitRenderer {
     /** Первое лицо: костюм не должен закрывать обзор. */
     private static final float MODEL_SCALE = 1.0F / 16.0F;
 
-    private record Motion(int pose, int since) {}
-    private final java.util.Map<Player, Motion> motion = new java.util.WeakHashMap<>();
     private PlayerSuitRenderer() {}
 
     /**
@@ -45,21 +43,14 @@ public final class PlayerSuitRenderer {
      */
     public void renderSuitFor(AbstractClientPlayer player, PoseStack poseStack, MultiBufferSource buffer,
                               int packedLight, float partialTick) {
-        int pose = poseFor(player);
-        Motion current = motion.get(player);
-        if (current == null || current.pose() != pose) {
-            current = new Motion(pose, player.tickCount);
-            motion.put(player, current);
-        }
-        BedrockAnimation animation = SuitAssets.pose(pose, false);
-        double time = (player.tickCount - current.since() + partialTick) / 20.0;
+        SuitGait gait = SuitGait.get(player);
         poseStack.pushPose();
         // Ванильный рендер игрока уже повернул стек по yaw тела, поэтому
         // здесь только разворот модели на 180 градусов.
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot)));
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(SuitAssets.TEXTURE));
-        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(), animation, time, packedLight,
-                MODEL_SCALE);
+        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(), gait.clip(), gait.time(player, partialTick),
+                gait.outgoing(), gait.outgoingTime(), gait.mix(player, partialTick), packedLight, MODEL_SCALE, ClientSuitState.link(player).energy() > 0);
         poseStack.popPose();
     }
 

@@ -20,6 +20,9 @@ public final class PAClientEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null && !minecraft.isPaused()) {
+            minecraft.level.players().forEach(SuitGait::update);
+        }
         if (minecraft.player == null || minecraft.screen != null) {
             // Нажатия не должны срабатывать в меню и чате.
             drain(PAKeys.TOGGLE_SUIT);
@@ -41,6 +44,18 @@ public final class PAClientEvents {
         PlayerSuitRenderer.INSTANCE.renderSuitFor(player, event.getPoseStack(), event.getMultiBufferSource(),
                 event.getPackedLight(), event.getPartialTick());
         if (com.netpass.powerarmor.config.ArmorSettings.get().hidePlayerModel()) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void hideHandDuringService(net.neoforged.neoforge.client.event.RenderHandEvent event) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        boolean right = (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND)
+                == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
+        if (!player.level().getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class,
+                player.getBoundingBox().inflate(3.5), suit -> suit.operatedBy(player) && suit.usesRightArm() == right).isEmpty()) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

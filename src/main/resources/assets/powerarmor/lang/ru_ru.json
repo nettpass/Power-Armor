@@ -11,7 +11,7 @@
   "container.powerarmor.suit": "Силовая броня",
   "tooltip.powerarmor.battery": "Заряд: %s%%",
   "tooltip.powerarmor.cell": "Восполняет %s%% заряда костюма",
-  "tooltip.powerarmor.cell_hint": "ПКМ по костюму, каркасу или рядом с ними",
+  "tooltip.powerarmor.cell_hint": "ПКМ сзади по свободной броне, чтобы вставить элемент",
   "tooltip.powerarmor.fusion_core": "Полностью заряжает костюм",
   "tooltip.powerarmor.fusion_durability": "Ещё и восстанавливает 250 прочности",
   "tooltip.powerarmor.repair_kit": "Восстанавливает %s прочности",
@@ -43,5 +43,8 @@
   "subtitles.powerarmor.low_power": "Предупреждение о разряде",
   "death.attack.powerarmor.radiation": "%1$s погибает от облучения",
   "advancement.powerarmor.root.title": "Силовая броня",
-  "advancement.powerarmor.root.description": "Соберите каркас T-60"
+  "advancement.powerarmor.root.description": "Соберите каркас T-60",
+  "message.powerarmor.rear_socket": "Выйдите из брони и подойдите к гнезду на спине",
+  "message.powerarmor.servicing": "Замок ядра занят",
+  "message.powerarmor.inserting": "Ядро входит в гнездо…"
 }

@@ -57,6 +57,13 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     /** Таймер открытого люка. */
     private static final EntityDataAccessor<Integer> PILOT =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.INT);
+    public static final int SERVICE_TICKS = 36;
+    private static final EntityDataAccessor<Long> SERVICE_END =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> SERVICE_OPERATOR =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.INT);
+    private boolean pendingFusionCore;
+    private int closeAfter;
     private float previousHatch;
     private float hatch;
     private double energyRemainder;
@@ -93,7 +100,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_STATE, SuitState.EMPTY);
         builder.define(PILOT, -1);
-        builder.define(DATA_OPEN, true);
+        builder.define(DATA_OPEN, false);
+        builder.define(SERVICE_END, -1L);
+        builder.define(SERVICE_OPERATOR, 0);
         builder.define(DATA_POWERED, false);
     }
 
@@ -116,7 +125,59 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     /** Открывает или закрывает люк. */
     public void setOpen(boolean open) {
         this.entityData.set(DATA_OPEN, open);
+        closeAfter = open ? 18 : 0;
 
+    }
+
+    public boolean servicing() {
+        return entityData.get(SERVICE_END) >= 0;
+    }
+
+    public float serviceTime(float partialTick) {
+        long remaining = entityData.get(SERVICE_END) - level().getGameTime();
+        return net.minecraft.util.Mth.clamp((SERVICE_TICKS - remaining + partialTick) / 20F,
+                0F, SERVICE_TICKS / 20F);
+    }
+
+    public boolean atRearSocket(Player player) {
+        Vec3 relative = player.position().subtract(position());
+        Vec3 horizontal = new Vec3(relative.x, 0, relative.z);
+        return relative.lengthSqr() <= 12.25 && horizontal.lengthSqr() > 0.12
+                && horizontal.normalize().dot(Vec3.directionFromRotation(0, getYRot())) < -0.4
+                && player.hasLineOfSight(this);
+    }
+
+    /** The item is committed to this entity. Its installation continues after a chunk reload. */
+    public boolean operatedBy(Player player) {
+        return servicing() && Math.abs(entityData.get(SERVICE_OPERATOR)) == player.getId() && atRearSocket(player);
+    }
+
+    public boolean usesRightArm() {
+        return entityData.get(SERVICE_OPERATOR) > 0;
+    }
+
+    public void startService(boolean fusionCore, Player player, InteractionHand hand) {
+        boolean right = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) == (hand == InteractionHand.MAIN_HAND);
+        entityData.set(SERVICE_OPERATOR, right ? player.getId() : -player.getId());
+        pendingFusionCore = fusionCore;
+        setOpen(false);
+        entityData.set(SERVICE_END, level().getGameTime() + SERVICE_TICKS);
+        level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,
+                SoundSource.BLOCKS, 0.65F, 0.65F);
+    }
+
+    private void tickService() {
+        long remaining = entityData.get(SERVICE_END) - level().getGameTime();
+        if (remaining == 11) {
+            level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
+                    SoundSource.BLOCKS, 0.8F, 0.78F);
+        }
+        if (remaining > 0) return;
+        var settings = ArmorSettings.get();
+        var item = pendingFusionCore ? PAItems.FUSION_CORE.get() : PAItems.POWER_CELL.get();
+        setSuitState(item.apply(getSuitState(), settings, settings.maxBattery()));
+        entityData.set(SERVICE_END, -1L);
+        level().playSound(null, blockPosition(), PASounds.POWER_ON.get(), SoundSource.BLOCKS, 0.85F, 0.9F);
     }
 
     /** {@return true, если в костюме есть заряд} */
@@ -208,7 +269,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         ageTicks++;
         previousHatch = hatch;
         hatch = net.minecraft.util.Mth.clamp(hatch + (isOpen() ? 1 : -1) / 15F, 0F, 1F);
-        if (level().isClientSide || !isOccupied()) return;
+        if (level().isClientSide) return;
+        if (closeAfter > 0 && --closeAfter == 0) setOpen(false);
+        if (servicing()) tickService();
+        if (!isOccupied()) return;
         if (!(level().getEntity(entityData.get(PILOT)) instanceof Player pilot) || !pilot.isAlive()
                 || !pilot.getData(PAAttachments.SUIT_LINK).suit().filter(getUUID()::equals).isPresent()) {
             setPilot(null);
@@ -254,7 +318,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     /** Разбирает костюм в каркас и удаляет сущность. */
     public InteractionResult disassemble(Player player) {
-        if (isOccupied()) {
+        if (isOccupied() || servicing()) {
             return InteractionResult.FAIL;
         }
         ArmorSettings settings = ArmorSettings.get();
@@ -296,6 +360,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         tag.putInt("Durability", state.durability());
         tag.putInt("MaxDurability", state.maxDurability());
         tag.putBoolean("Open", isOpen());
+        if (servicing()) {
+            tag.putLong("ServiceEnd", entityData.get(SERVICE_END));
+            tag.putBoolean("FusionCorePending", pendingFusionCore);
+        }
     }
 
     @Override
@@ -304,6 +372,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                 tag.contains("Durability") ? tag.getInt("Durability") : 1000,
                 tag.contains("MaxDurability") ? tag.getInt("MaxDurability") : 1000));
         setOpen(tag.getBoolean("Open"));
+        entityData.set(SERVICE_END, tag.contains("ServiceEnd") ? tag.getLong("ServiceEnd") : -1L);
+        pendingFusionCore = tag.getBoolean("FusionCorePending");
         energyRemainder = net.minecraft.util.Mth.clamp(tag.getDouble("EnergyRemainder"), 0, 0.999999);
     }
 

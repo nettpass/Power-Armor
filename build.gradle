@@ -38,6 +38,7 @@ neoForge {
         client {
             if (project.hasProperty('clientTest')) {
                 gameDirectory = file('build/client-test')
+                systemProperty 'powerarmor.captureMotion', project.hasProperty('captureMotion').toString()
             }
             client()
         }
