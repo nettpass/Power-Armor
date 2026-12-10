@@ -1,0 +1,108 @@
+package com.netpass.powerarmor.suit;
+
+import com.netpass.powerarmor.PowerArmor;
+import com.netpass.powerarmor.config.ArmorSettings;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * Модификаторы атрибутов игрока, пока он в костюме.
+ *
+ * <p>У каждого модификатора свой идентификатор в пространстве имён мода,
+ * поэтому {@link #clear(Player)} снимает только наши значения и не трогает
+ * модификаторы других модов и ванильных эффектов.
+ */
+public final class SuitAttributes {
+
+    /** Атрибуты, которые трогает костюм. Список, а не массив: массив обобщений не создать. */
+    private static final java.util.List<Holder<Attribute>> TOUCHED = java.util.List.of(
+            Attributes.MOVEMENT_SPEED,
+            Attributes.ATTACK_SPEED,
+            Attributes.ARMOR_TOUGHNESS,
+            Attributes.KNOCKBACK_RESISTANCE,
+            Attributes.STEP_HEIGHT,
+            Attributes.JUMP_STRENGTH,
+            Attributes.SAFE_FALL_DISTANCE,
+            Attributes.WATER_MOVEMENT_EFFICIENCY
+    );
+
+    private SuitAttributes() {
+    }
+
+    /**
+     * Применяет модификаторы костюма.
+     *
+     * @param player   игрок
+     * @param settings текущие настройки
+     * @param state    состояние костюма (разряженный костюм медленнее)
+     * @param wearing  true — надеть модификаторы, false — снять
+     */
+    public static void apply(Player player, ArmorSettings settings, SuitState state, boolean wearing) {
+        clear(player);
+        if (!wearing || !settings.enabled()) {
+            return;
+        }
+        boolean powered = state.powered();
+
+        double speed = settings.speedMultiplier();
+        if (!powered) {
+            // Разряженный костюм тяжелее: скорость не выше обычной.
+            speed = Math.min(1.0, speed);
+        }
+        add(player, Attributes.MOVEMENT_SPEED, "suit_speed", speed - 1.0,
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        add(player, Attributes.ATTACK_SPEED, "suit_attack", settings.attackSpeedMultiplier() - 1.0,
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        add(player, Attributes.ARMOR_TOUGHNESS, "suit_toughness", settings.armorToughness(),
+                AttributeModifier.Operation.ADD_VALUE);
+        add(player, Attributes.KNOCKBACK_RESISTANCE, "suit_knockback",
+                Math.min(1.0, settings.knockbackResistance()), AttributeModifier.Operation.ADD_VALUE);
+        // Костюм даёт шаг в 1.1 блока: пороги и уступы он переступает без
+        // прыжка, зато игрок не «плывёт» вверх по стене.
+        add(player, Attributes.STEP_HEIGHT, "suit_step",
+                Math.max(0.0, settings.stepHeight() - Attributes.STEP_HEIGHT.value().getDefaultValue()),
+                AttributeModifier.Operation.ADD_VALUE);
+        add(player, Attributes.JUMP_STRENGTH, "suit_jump", settings.jumpBoost(),
+                AttributeModifier.Operation.ADD_VALUE);
+        add(player, Attributes.SAFE_FALL_DISTANCE, "suit_safe_fall", settings.fallReduction() * 10.0,
+                AttributeModifier.Operation.ADD_VALUE);
+        add(player, Attributes.WATER_MOVEMENT_EFFICIENCY, "suit_swim",
+                Math.max(0.0, Math.min(1.0, settings.swimMultiplier())), AttributeModifier.Operation.ADD_VALUE);
+    }
+
+    /** Снимает все модификаторы костюма. */
+    public static void clear(Player player) {
+        for (Holder<Attribute> attribute : TOUCHED) {
+            AttributeInstance instance = player.getAttribute(attribute);
+            if (instance == null) {
+                continue;
+            }
+            for (String name : new String[]{"suit_speed", "suit_attack", "suit_toughness", "suit_knockback",
+                    "suit_step", "suit_jump", "suit_safe_fall", "suit_swim"}) {
+                instance.removeModifier(id(name));
+            }
+        }
+    }
+
+    private static void add(Player player, Holder<Attribute> attribute, String name, double amount,
+                            AttributeModifier.Operation operation) {
+        if (Math.abs(amount) < 1.0e-6) {
+            return;
+        }
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null) {
+            return;
+        }
+        instance.removeModifier(id(name));
+        instance.addTransientModifier(new AttributeModifier(id(name), amount, operation));
+    }
+
+    private static ResourceLocation id(String name) {
+        return ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, name);
+    }
+}

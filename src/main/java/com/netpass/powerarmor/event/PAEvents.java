@@ -1,0 +1,142 @@
+package com.netpass.powerarmor.event;
+
+import com.netpass.powerarmor.entity.PowerArmorEntity;
+import com.netpass.powerarmor.registry.PAAttachments;
+import com.netpass.powerarmor.suit.PlayerSuitLink;
+import com.netpass.powerarmor.suit.SuitActions;
+import com.netpass.powerarmor.suit.SuitAttributes;
+import com.netpass.powerarmor.suit.SuitPowerTick;
+import com.netpass.powerarmor.suit.SuitProtection;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/**
+ * Серверные события: тик костюма, урон, вход и выход, смерть.
+ *
+ * <p>Это единственное место, где костюм «живёт»: остальные классы —
+ * чистые функции или данные.
+ */
+public final class PAEvents {
+
+    /** Единственный экземпляр обработчика. */
+    public static final PAEvents INSTANCE = new PAEvents();
+
+    private PAEvents() {
+    }
+
+    /**
+     * Тик костюма: расход заряда и поддержание ссылки на сущность.
+     *
+     * <p>Синхронизация вложения идёт только при реальном изменении заряда —
+     * NeoForge пересылает вложение, только если значение отличается.
+     */
+    @SubscribeEvent
+    public void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        PlayerSuitLink link = player.getData(PAAttachments.SUIT_LINK);
+        if (!link.riding()) {
+            return;
+        }
+        PowerArmorEntity suit = SuitActions.currentSuit(player);
+        if (suit == null) {
+            // Костюм пропал — снимаем ссылку, иначе игрок останется «в невидимой броне».
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
+            SuitAttributes.clear(player);
+            return;
+        }
+        SuitPowerTick.tick(player, suit);
+        var settings = com.netpass.powerarmor.config.ArmorSettings.get();
+        if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery()));
+        }
+    }
+
+    /** Защита костюма: снижает урон и тратит прочность. */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
+            return;
+        }
+        PowerArmorEntity suit = SuitActions.currentSuit(player);
+        if (suit == null) {
+            return;
+        }
+        DamageSource source = event.getSource();
+        float after = SuitProtection.mitigate(player, suit, source, event.getAmount());
+        event.setAmount(after);
+        if (after <= 0.0F) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Прыжок списывает отдельную порцию энергии. */
+    @SubscribeEvent
+    public void onLivingJump(LivingEvent.LivingJumpEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        PowerArmorEntity suit = SuitActions.currentSuit(player);
+        if (suit != null) {
+            SuitPowerTick.onJump(player, suit);
+        }
+    }
+
+    /**
+     * Приседание + ПКМ по предмету в руке входит в костюм из инвентаря.
+     *
+     * <p>Это удобный путь для тех, у кого каркас лежит в рюкзаке: не нужно
+     * ставить его на землю, чтобы сесть внутрь.
+     */
+    @SubscribeEvent
+    public void onShiftRightClick(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        if (!player.isShiftKeyDown() || !(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (!event.getItemStack().is(com.netpass.powerarmor.registry.PAItems.POWER_ARMOR_FRAME.get())) {
+            return;
+        }
+        if (SuitActions.enterSuit(serverPlayer)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Выход из мира: убираем накопленную дробь заряда. */
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SuitActions.exitSuit(player);
+            SuitPowerTick.forget(player.getUUID());
+        }
+    }
+
+    /**
+     * Возрождение после смерти: костюм остаётся в мире, игрок встаёт пешком.
+     */
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
+            SuitAttributes.clear(player);
+        }
+    }
+
+    /** Переход в другое измерение ломает связь «игрок — сущность». */
+    @SubscribeEvent
+    public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SuitAttributes.clear(player);
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
+        }
+    }
+}

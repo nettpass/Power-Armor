@@ -1,0 +1,132 @@
+package com.netpass.powerarmor.item;
+
+import com.netpass.powerarmor.config.ArmorSettings;
+import com.netpass.powerarmor.registry.PAEntities;
+import com.netpass.powerarmor.registry.PAItems;
+import com.netpass.powerarmor.suit.SuitState;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/**
+ * Каркас силовой брони — костюм в инвентаре.
+ *
+ * <p>ПКМ по земле ставит костюм на землю: в мире появляется сущность, в
+ * которой есть и модель, и заряд, и прочность. Дальше игрок садится в неё.
+ *
+ * <p>ПКМ в воздухе сдвигает каркас в левую руку, чтобы не мешать есть и пить
+ * с зажатой правой кнопкой.
+ */
+public class PowerArmorFrameItem extends Item {
+
+    public PowerArmorFrameItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        ItemStack stack = context.getItemInHand();
+        if (player == null) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+
+        BlockPos place = context.getClickedPos().relative(context.getClickedFace());
+        Vec3 position = new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
+        var suit = PAEntities.POWER_ARMOR.get().create(level);
+        if (suit == null) {
+            return InteractionResult.FAIL;
+        }
+        ArmorSettings settings = ArmorSettings.get();
+        SuitState state = SuitState.of(stack, settings.maxBattery());
+        if (state.durability() <= 0) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.broken_frame")
+                    .withStyle(ChatFormatting.DARK_RED), true);
+            return InteractionResult.FAIL;
+        }
+        suit.moveTo(position.x, position.y, position.z,
+                Math.round(player.getYRot() / 45.0F) * 45.0F, 0.0F);
+        suit.setSuitState(state);
+        if (!level.noCollision(suit, suit.getBoundingBox())) {
+            // Место занято — костюм не влезает, предмет не тратится.
+            player.displayClientMessage(Component.translatable("message.powerarmor.no_room")
+                    .withStyle(ChatFormatting.RED), true);
+            suit.discard();
+            return InteractionResult.FAIL;
+        }
+        level.addFreshEntity(suit);
+        ((ServerLevel) level).sendParticles(ParticleTypes.POOF,
+                position.x, position.y + 0.6, position.z, 12, 0.4, 0.7, 0.4, 0.02);
+        level.playSound(null, suit.blockPosition(), com.netpass.powerarmor.registry.PASounds.ENTER.get(),
+                SoundSource.PLAYERS, 0.8F, 0.85F);
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (level.isClientSide) {
+            return InteractionResultHolder.sidedSuccess(stack, true);
+        }
+        // ПКМ в воздухе — просто переносит каркас в другую руку.
+        InteractionHand other = hand == InteractionHand.MAIN_HAND
+                ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack otherStack = player.getItemInHand(other);
+        if (!otherStack.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.hands_busy")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return InteractionResultHolder.fail(stack);
+        }
+        player.setItemInHand(other, stack.copy());
+        player.setItemInHand(hand, ItemStack.EMPTY);
+        return InteractionResultHolder.success(ItemStack.EMPTY);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
+                                TooltipFlag flag) {
+        ArmorSettings settings = ArmorSettings.get();
+        SuitState state = SuitState.of(stack, settings.maxBattery());
+        tooltip.add(state.batteryLine(settings.maxBattery()));
+        tooltip.add(Component.translatable("tooltip.powerarmor.frame_durability",
+                        state.durability(), state.maxDurability())
+                .withStyle(state.durabilityFraction() < 0.3F ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.powerarmor.frame_place").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.powerarmor.frame_stats",
+                        settings.speedMultiplier(),
+                        Math.round(settings.damageReduction() * 100.0),
+                        Math.round(settings.radiationShield() * 100.0))
+                .withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.powerarmor.frame_open").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** {@return каркас с заданным состоянием} */
+    public static ItemStack create(ArmorSettings settings) {
+        ItemStack stack = new ItemStack(PAItems.POWER_ARMOR_FRAME.get());
+        stack.set(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE,
+                SuitState.fresh(settings.maxBattery(), 1000));
+        return stack;
+    }
+}

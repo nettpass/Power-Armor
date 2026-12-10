@@ -1,0 +1,37 @@
+{
+  "step": {
+    "category": "player",
+    "subtitle": "subtitles.powerarmor.step",
+    "sounds": [
+      { "name": "powerarmor:step", "stream": false }
+    ]
+  },
+  "enter": {
+    "category": "player",
+    "subtitle": "subtitles.powerarmor.enter",
+    "sounds": [
+      { "name": "powerarmor:enter", "stream": false }
+    ]
+  },
+  "exit": {
+    "category": "player",
+    "subtitle": "subtitles.powerarmor.exit",
+    "sounds": [
+      { "name": "powerarmor:exit", "stream": false }
+    ]
+  },
+  "power_on": {
+    "category": "player",
+    "subtitle": "subtitles.powerarmor.power_on",
+    "sounds": [
+      { "name": "powerarmor:power_on", "stream": false }
+    ]
+  },
+  "low_power": {
+    "category": "player",
+    "subtitle": "subtitles.powerarmor.low_power",
+    "sounds": [
+      { "name": "powerarmor:low_power", "stream": false }
+    ]
+  }
+}
