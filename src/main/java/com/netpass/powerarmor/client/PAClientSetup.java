@@ -32,6 +32,7 @@ public final class PAClientSetup {
     /** Регистрирует рендерер сущности. */
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(PAEntities.T45.get(), PowerArmorRenderer::new);
         event.registerEntityRenderer(PAEntities.POWER_ARMOR.get(), PowerArmorRenderer::new);
     }
 

@@ -57,7 +57,7 @@ public final class PAEvents {
         SuitPowerTick.tick(player, suit);
         var settings = com.netpass.powerarmor.config.ArmorSettings.get();
         if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
-            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery()));
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
         }
     }
 
@@ -103,7 +103,7 @@ public final class PAEvents {
         if (!player.isShiftKeyDown() || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        if (!event.getItemStack().is(com.netpass.powerarmor.registry.PAItems.POWER_ARMOR_FRAME.get())) {
+        if (!(event.getItemStack().getItem() instanceof com.netpass.powerarmor.item.PowerArmorFrameItem)) {
             return;
         }
         if (SuitActions.enterSuit(serverPlayer)) {

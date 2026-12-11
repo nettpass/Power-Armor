@@ -40,7 +40,9 @@ final class SuitGait {
         double distance = delta.horizontalDistance();
         if (distance > 1.5) distance = 0; // A teleport has no footfall.
         int next = PlayerSuitRenderer.poseFor(player);
-        if (next == 0 && player.onGround() && distance > 0.025) next = player.isSprinting() ? 2 : 1;
+        if (next <= 2 && player.onGround()) {
+            next = distance <= 0.002 ? 0 : player.isSprinting() ? 2 : 1;
+        }
         if (next != pose) {
             outgoingTime = time(player, 1F);
             outgoingPose = pose;
@@ -49,17 +51,24 @@ final class SuitGait {
         }
         previousPhase = phase;
         if ((pose == 1 || pose == 2) && player.onGround()) {
-            phase += distance / (pose == 2 ? 3.85 : 3.35);
-            if ((long)(phase * 2) != (long)(previousPhase * 2) && !player.isSilent()) {
+            double facing = delta.dot(Vec3.directionFromRotation(0, player.yBodyRot));
+            double travel = facing < -0.45 * distance ? -distance : distance;
+            phase += travel / (pose == 2 ? 3.15 : 2.45);
+            if (Math.floor(phase * 2) != Math.floor(previousPhase * 2) && !player.isSilent()) {
                 player.level().playLocalSound(player.getX(), player.getY(), player.getZ(), PASounds.STEP.get(),
-                        SoundSource.PLAYERS, pose == 2 ? 0.83F : 0.62F, 0.82F + (float)((long)(phase*2) % 2)*0.07F, false);
+                        SoundSource.PLAYERS, pose == 2 ? 0.83F : 0.62F, 0.82F + Math.floorMod((long)Math.floor(phase * 2), 2)*0.07F, false);
             }
         }
     }
 
     BedrockAnimation clip() { return SuitAssets.pose(pose, false); }
     BedrockAnimation outgoing() { return SuitAssets.pose(outgoingPose, false); }
-    double outgoingTime() { return outgoingTime; }
+    double outgoingTime(float partial) {
+        if (outgoingPose == 1 || outgoingPose == 2) {
+            return Mth.lerp((double)partial, previousPhase, phase) * outgoing().length();
+        }
+        return outgoingTime;
+    }
 
     double time(Player player, float partial) {
         if (pose == 1 || pose == 2) {

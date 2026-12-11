@@ -52,7 +52,7 @@ public class PowerArmorFrameItem extends Item {
 
         BlockPos place = context.getClickedPos().relative(context.getClickedFace());
         Vec3 position = new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
-        var suit = PAEntities.POWER_ARMOR.get().create(level);
+        var suit = createSuit(stack, level);
         if (suit == null) {
             return InteractionResult.FAIL;
         }
@@ -73,7 +73,7 @@ public class PowerArmorFrameItem extends Item {
             suit.discard();
             return InteractionResult.FAIL;
         }
-        level.addFreshEntity(suit);
+        if (!level.addFreshEntity(suit)) return InteractionResult.FAIL;
         ((ServerLevel) level).sendParticles(ParticleTypes.POOF,
                 position.x, position.y + 0.6, position.z, 12, 0.4, 0.7, 0.4, 0.02);
         level.playSound(null, suit.blockPosition(), com.netpass.powerarmor.registry.PASounds.ENTER.get(),
@@ -82,6 +82,10 @@ public class PowerArmorFrameItem extends Item {
             stack.shrink(1);
         }
         return InteractionResult.CONSUME;
+    }
+
+    public static com.netpass.powerarmor.entity.PowerArmorEntity createSuit(ItemStack frame, Level level) {
+        return (frame.is(PAItems.T45_FRAME.get()) ? PAEntities.T45 : PAEntities.POWER_ARMOR).get().create(level);
     }
 
     @Override

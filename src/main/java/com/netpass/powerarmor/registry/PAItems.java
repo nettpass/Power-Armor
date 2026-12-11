@@ -20,6 +20,10 @@ public final class PAItems {
                     PowerArmorFrameItem::new,
                     new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant());
 
+    public static final DeferredItem<PowerArmorFrameItem> T45_FRAME =
+            ITEMS.registerItem("t45_frame", PowerArmorFrameItem::new,
+                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant());
+
     /** Силовая батарея: восполняет заряд костюма. */
     public static final DeferredItem<PowerCellItem> POWER_CELL =
             ITEMS.registerItem("power_cell", PowerCellItem::new, new Item.Properties());

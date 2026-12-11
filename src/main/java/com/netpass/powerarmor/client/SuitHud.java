@@ -34,6 +34,19 @@ public final class SuitHud {
         if (player == null || minecraft.options.hideGui) {
             return;
         }
+        if (minecraft.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() instanceof com.netpass.powerarmor.entity.PowerArmorEntity suit
+                && suit.aimingAtSocket(player)) {
+            boolean hasCore = player.getMainHandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem
+                    || player.getOffhandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem;
+            if (suit.readyToLock() || (!suit.servicing() && hasCore)) {
+                var prompt = net.minecraft.network.chat.Component.translatable(
+                        suit.readyToLock() ? "hud.powerarmor.lock" : "hud.powerarmor.insert",
+                        minecraft.options.keyUse.getTranslatedKeyMessage());
+                var gui = event.getGuiGraphics();
+                gui.drawCenteredString(minecraft.font, prompt, gui.guiWidth() / 2, gui.guiHeight() / 2 + 17, 0xFFE8B0);
+            }
+        }
         ArmorSettings settings = ArmorSettings.get();
         if (!settings.showBatteryHud()) {
             return;

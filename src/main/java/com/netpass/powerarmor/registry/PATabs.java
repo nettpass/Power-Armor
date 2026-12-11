@@ -19,6 +19,7 @@ public final class PATabs {
                     .title(Component.translatable("itemGroup.powerarmor"))
                     .icon(() -> new ItemStack(PAItems.POWER_ARMOR_FRAME.get()))
                     .displayItems((parameters, output) -> {
+                        output.accept(PAItems.T45_FRAME.get());
                         output.accept(PAItems.POWER_ARMOR_FRAME.get());
                         output.accept(PAItems.POWER_CELL.get());
                         output.accept(PAItems.FUSION_CORE.get());

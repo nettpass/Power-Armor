@@ -103,6 +103,7 @@ public final class BedrockAnimation {
         double local = time;
         if (loop && length > 0.0) {
             local = time % length;
+            if (local < 0) local += length;
         }
         if (local <= keys.get(0).time()) {
             Key first = keys.get(0);

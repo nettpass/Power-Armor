@@ -52,7 +52,7 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
         // 1/16 переводит пиксели модели в блоки: костюм получается ростом 2.05 блока.
         poseStack.translate(0.0, MODEL_Y_OFFSET, 0.0);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(entity)));
-        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(), animation, time, packedLight, SCALE, entity.isPowered() || entity.servicing());
+        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(entity.isT45()), animation, time, packedLight, SCALE, entity.isPowered() || entity.servicing());
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (entity.servicing() && mc.player != null && !mc.player.isInvisible() && entity.operatedBy(mc.player)
                 && mc.options.getCameraType().isFirstPerson()) {
@@ -65,7 +65,7 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
     private static void renderServiceHand(PowerArmorEntity suit, float partial, PoseStack pose,
                                           MultiBufferSource buffer, int light, BedrockAnimation clip) {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        var model = SuitAssets.model();
+        var model = SuitAssets.model(suit.isT45());
         float time = suit.serviceTime(partial);
         boolean right = suit.usesRightArm();
         // Resolve the moving cap into entity-local space. The hand follows it while the
@@ -99,7 +99,7 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
 
     @Override
     public ResourceLocation getTextureLocation(PowerArmorEntity entity) {
-        return SuitAssets.TEXTURE;
+        return SuitAssets.texture(entity.isT45());
     }
 
     /** {@return лог-строка для отладки ассетов} */

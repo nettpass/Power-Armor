@@ -50,11 +50,8 @@ public class PowerCellItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
-            return InteractionResultHolder.sidedSuccess(stack, true);
-        }
-        if (com.netpass.powerarmor.suit.SuitActions.chargeNearby(player, stack, hand)) {
-            return InteractionResultHolder.consume(stack);
+        if (!level.isClientSide) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.rear_socket"), true);
         }
         return InteractionResultHolder.fail(stack);
     }

@@ -28,7 +28,9 @@ public final class SuitAssets {
     public static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, "textures/entity/powerarmor_t60.png");
 
-    private static BedrockModel model;
+    private static final ResourceLocation T45_GEO = PowerArmor.id("geo/powerarmor_t45.geo.json");
+    private static final ResourceLocation T45_TEXTURE = PowerArmor.id("textures/entity/powerarmor_t45.png");
+    private static final Map<ResourceLocation, BedrockModel> MODELS = new HashMap<>();
     private static Map<String, BedrockAnimation> animations = Map.of();
     private static final Map<String, BedrockAnimation> BY_POSE = new HashMap<>();
 
@@ -36,15 +38,16 @@ public final class SuitAssets {
     }
 
     /** {@return модель костюма, загружается при первом обращении} */
-    public static BedrockModel model() {
-        if (model == null) {
-            String json = read(GEO);
-            if (json == null) {
-                throw new IllegalStateException("Не найден файл геометрии " + GEO);
-            }
-            model = BedrockModel.parse(json);
-        }
-        return model;
+    public static BedrockModel model(boolean t45) {
+        return MODELS.computeIfAbsent(t45 ? T45_GEO : GEO, path -> {
+            String json = read(path);
+            if (json == null) throw new IllegalStateException("Missing power armor geometry " + path);
+            return BedrockModel.parse(json);
+        });
+    }
+
+    public static ResourceLocation texture(boolean t45) {
+        return t45 ? T45_TEXTURE : TEXTURE;
     }
 
     /** {@return карта анимаций} */
@@ -111,19 +114,19 @@ public final class SuitAssets {
 
     /** Сбрасывает кэш — нужен при перезагрузке ресурсов (F3+T). */
     public static void invalidate() {
-        model = null;
+        MODELS.clear();
         animations = Map.of();
         BY_POSE.clear();
     }
 
     /** {@return true, если файлы уже загружены} */
     public static boolean loaded() {
-        return model != null;
+        return !MODELS.isEmpty();
     }
 
     /** Проверка целостности ассетов — вызывается из отладочной команды. */
     public static String describe() {
-        BedrockModel current = model();
+        BedrockModel current = model(false);
         return current.identifier() + ": " + current.bones().size() + " костей, "
                 + SuitMeshRenderer.quadCount(current) + " граней, "
                 + animations().size() + " анимаций";

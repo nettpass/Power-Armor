@@ -21,14 +21,19 @@ public final class PAEntities {
      * при нажатии ПКМ; седло-«крепление» сделано невидимым.
      */
     public static final DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> POWER_ARMOR =
-            ENTITIES.register("power_armor", () -> EntityType.Builder
+            registerSuit("power_armor");
+    public static final DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> T45 = registerSuit("t45");
+
+    private static DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> registerSuit(String name) {
+        return ENTITIES.register(name, () -> EntityType.Builder
                     .of(PowerArmorEntity::new, MobCategory.MISC)
                     .sized(1.22F, 2.43F)
                     .eyeHeight(1.85F)
                     .clientTrackingRange(10)
                     .updateInterval(2)
                     .fireImmune()
-                    .build(PowerArmor.MOD_ID + ":power_armor"));
+                    .build(PowerArmor.MOD_ID + ":" + name));
+    }
 
     private PAEntities() {
     }

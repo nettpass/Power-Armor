@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * и не горит. Костюм можно только:
  * <ul>
  *   <li>занять — ПКМ, если внутри пусто;</li>
- *   <li>разобрать — приседание + ПКМ, костюм станет каркасом в инвентаре;</li>
+ *   <li>переместить, войдя внутрь и управляя костюмом;</li>
  *   <li>заправить батареей и починить ремкомплектом — ПКМ предметом.</li>
  * </ul>
  *
@@ -62,6 +62,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> SERVICE_OPERATOR =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.INT);
+    private static final int LOCK_TICKS = 10;
+    private static final EntityDataAccessor<Boolean> NEEDS_LOCK =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
     private boolean pendingFusionCore;
     private int closeAfter;
     private float previousHatch;
@@ -103,6 +106,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         builder.define(DATA_OPEN, false);
         builder.define(SERVICE_END, -1L);
         builder.define(SERVICE_OPERATOR, 0);
+        builder.define(NEEDS_LOCK, false);
         builder.define(DATA_POWERED, false);
     }
 
@@ -135,8 +139,30 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     public float serviceTime(float partialTick) {
         long remaining = entityData.get(SERVICE_END) - level().getGameTime();
+        if (readyToLock()) return (SERVICE_TICKS - LOCK_TICKS) / 20F;
         return net.minecraft.util.Mth.clamp((SERVICE_TICKS - remaining + partialTick) / 20F,
                 0F, SERVICE_TICKS / 20F);
+    }
+
+    public boolean isT45() {
+        return getType() == com.netpass.powerarmor.registry.PAEntities.T45.get();
+    }
+
+    public boolean aimingAtSocket(Player player) {
+        if (!atRearSocket(player)) return false;
+        Vec3 back = Vec3.directionFromRotation(0, getYRot()).scale(-1);
+        Vec3 center = position().add(back.scale(0.46)).add(0, 21.2 / 16, 0);
+        Vec3 eye = player.getEyePosition();
+        Vec3 ray = player.getLookAngle();
+        double facing = ray.dot(back);
+        if (facing >= -0.1) return false;
+        double t = center.subtract(eye).dot(back) / facing;
+        if (t < 0 || t > player.entityInteractionRange()) return false;
+        Vec3 hit = eye.add(ray.scale(t));
+        return hit.distanceToSqr(center) <= 0.25 * 0.25
+                && level().clip(new net.minecraft.world.level.ClipContext(eye, hit,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player))
+                    .getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     public boolean atRearSocket(Player player) {
@@ -156,9 +182,18 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         return entityData.get(SERVICE_OPERATOR) > 0;
     }
 
-    public void startService(boolean fusionCore, Player player, InteractionHand hand) {
+    private void setOperator(Player player, InteractionHand hand) {
         boolean right = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) == (hand == InteractionHand.MAIN_HAND);
         entityData.set(SERVICE_OPERATOR, right ? player.getId() : -player.getId());
+    }
+
+    public boolean readyToLock() {
+        return entityData.get(NEEDS_LOCK) && entityData.get(SERVICE_END) - level().getGameTime() <= LOCK_TICKS;
+    }
+
+    public void startService(boolean fusionCore, Player player, InteractionHand hand) {
+        setOperator(player, hand);
+        entityData.set(NEEDS_LOCK, true);
         pendingFusionCore = fusionCore;
         setOpen(false);
         entityData.set(SERVICE_END, level().getGameTime() + SERVICE_TICKS);
@@ -167,8 +202,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     }
 
     private void tickService() {
+        if (entityData.get(NEEDS_LOCK)) return;
         long remaining = entityData.get(SERVICE_END) - level().getGameTime();
-        if (remaining == 11) {
+        if (remaining == 5) {
             level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
                     SoundSource.BLOCKS, 0.8F, 0.78F);
         }
@@ -285,11 +321,23 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (this.level().isClientSide) {
-            return InteractionResult.SUCCESS;
-        }
-        ArmorSettings settings = ArmorSettings.get();
         ItemStack held = player.getItemInHand(hand);
+        if (!servicing() && hand == InteractionHand.MAIN_HAND
+                && !(held.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem)
+                && !held.is(PAItems.SERVO_REPAIR_KIT.get())
+                && player.getOffhandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem) {
+            return InteractionResult.PASS;
+        }
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (servicing()) {
+            if (readyToLock() && aimingAtSocket(player)) {
+                setOperator(player, hand);
+                entityData.set(NEEDS_LOCK, false);
+                entityData.set(SERVICE_END, level().getGameTime() + LOCK_TICKS);
+                player.swing(hand, true);
+            }
+            return InteractionResult.CONSUME;
+        }
 
         // Предметы (батарея, ремкомплект) обрабатываются своими классами.
         if (held.is(PAItems.POWER_CELL.get()) || held.is(PAItems.FUSION_CORE.get())
@@ -302,9 +350,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             return InteractionResult.CONSUME;
         }
 
-        // Приседание + ПКМ — разобрать костюм обратно в каркас.
+        // A parked suit can be relocated only by a pilot.
         if (player.isShiftKeyDown()) {
-            return disassemble(player);
+            return InteractionResult.FAIL;
         }
 
         if (isOccupied()) {
@@ -316,25 +364,24 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         return InteractionResult.CONSUME;
     }
 
-    /** Разбирает костюм в каркас и удаляет сущность. */
-    public InteractionResult disassemble(Player player) {
-        if (isOccupied() || servicing()) {
-            return InteractionResult.FAIL;
-        }
-        ArmorSettings settings = ArmorSettings.get();
-        ItemStack frame = new ItemStack(PAItems.POWER_ARMOR_FRAME.get());
-        frame.set(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE, getSuitState());
-        if (!player.getInventory().add(frame)) {
-            player.drop(frame, false);
-        }
-        this.level().playSound(null, this.blockPosition(), PASounds.EXIT.get(), SoundSource.PLAYERS, 1.0F, 1.2F);
-        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.POOF, this.getX(), this.getY() + 1.0, this.getZ(),
-                    10, 0.3, 0.6, 0.3, 0.02);
-        }
-        this.discard();
-        return InteractionResult.CONSUME;
+    @Override
+    public net.minecraft.world.level.material.PushReaction getPistonPushReaction() {
+        return net.minecraft.world.level.material.PushReaction.IGNORE;
     }
+
+    @Override
+    public void move(net.minecraft.world.entity.MoverType cause, Vec3 motion) {
+        // Only pilot tracking places this entity. Pistons and other movers cannot translate it.
+    }
+
+    @Override
+    public void push(double x, double y, double z) {}
+
+    @Override
+    public boolean isPushedByFluid() { return false; }
+
+    @Override
+    protected boolean canRide(Entity vehicle) { return false; }
 
     // ------------------------------------------------------------------
     // Сев/запись
@@ -363,6 +410,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         if (servicing()) {
             tag.putLong("ServiceEnd", entityData.get(SERVICE_END));
             tag.putBoolean("FusionCorePending", pendingFusionCore);
+            tag.putBoolean("NeedsLock", entityData.get(NEEDS_LOCK));
         }
     }
 
@@ -374,12 +422,13 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         setOpen(tag.getBoolean("Open"));
         entityData.set(SERVICE_END, tag.contains("ServiceEnd") ? tag.getLong("ServiceEnd") : -1L);
         pendingFusionCore = tag.getBoolean("FusionCorePending");
+        entityData.set(NEEDS_LOCK, tag.getBoolean("NeedsLock"));
         energyRemainder = net.minecraft.util.Mth.clamp(tag.getDouble("EnergyRemainder"), 0, 0.999999);
     }
 
     @Override
     public ItemStack getPickResult() {
-        return PowerArmorFrameItem.create(ArmorSettings.get());
+        return new ItemStack(isT45() ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get());
     }
 
     /** Костюм не должен исчезать при перезагрузке чанка. */
@@ -390,6 +439,6 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     @Override
     public boolean canChangeDimensions(Level from, Level to) {
-        return true;
+        return false;
     }
 }

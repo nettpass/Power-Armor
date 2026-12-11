@@ -11,7 +11,7 @@
   "container.powerarmor.suit": "Power Armor",
   "tooltip.powerarmor.battery": "Battery: %s%%",
   "tooltip.powerarmor.cell": "Restores %s%% of the suit battery",
-  "tooltip.powerarmor.cell_hint": "Use on the back of an unoccupied suit to insert the cell",
+  "tooltip.powerarmor.cell_hint": "Install in the rear socket of an unoccupied suit",
   "tooltip.powerarmor.fusion_core": "Fully charges the suit",
   "tooltip.powerarmor.fusion_durability": "Also restores 250 durability",
   "tooltip.powerarmor.repair_kit": "Repairs %s durability",
@@ -44,7 +44,11 @@
   "death.attack.powerarmor.radiation": "%1$s succumbed to radiation",
   "advancement.powerarmor.root.title": "Power armor",
   "advancement.powerarmor.root.description": "Assemble a T-60 frame",
-  "message.powerarmor.rear_socket": "Leave the suit and approach the socket on its back",
+  "message.powerarmor.rear_socket": "Exit the suit and aim at the round socket on its back",
   "message.powerarmor.servicing": "Core interlock is cycling",
-  "message.powerarmor.inserting": "Inserting core…"
+  "message.powerarmor.inserting": "Inserting core…",
+  "item.powerarmor.t45_frame": "T-45 power armor frame",
+  "entity.powerarmor.t45": "T-45",
+  "hud.powerarmor.insert": "%s · Insert core",
+  "hud.powerarmor.lock": "%s · Turn locking ring"
 }

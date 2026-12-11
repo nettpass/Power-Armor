@@ -62,13 +62,13 @@ public final class PAClientEvents {
     public static void renderArm(net.neoforged.neoforge.client.event.RenderArmEvent event) {
         if (!ClientSuitState.isWearing(event.getPlayer())) return;
         if (!com.netpass.powerarmor.config.ArmorSettings.get().showArmsFirstPerson()) return;
-        var model = com.netpass.powerarmor.client.anim.SuitAssets.model();
+        var model = com.netpass.powerarmor.client.anim.SuitAssets.model(ClientSuitState.link(event.getPlayer()).t45());
         boolean right = event.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
         var forearm = model.bone(right ? "right_forearm" : "left_forearm");
         var upper = model.bone(right ? "right_arm" : "left_arm");
         var pose = event.getPoseStack();
         var vertices = event.getMultiBufferSource().getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
-                com.netpass.powerarmor.client.anim.SuitAssets.TEXTURE));
+                com.netpass.powerarmor.client.anim.SuitAssets.texture(ClientSuitState.link(event.getPlayer()).t45())));
         pose.pushPose();
         pose.translate((right ? -6 : 6) / 16F, 2 / 16F, 0);
         pose.scale(-0.84F, -0.84F, 0.84F);

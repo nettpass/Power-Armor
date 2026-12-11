@@ -95,16 +95,16 @@ public final class SuitActions {
     /** {@return каркас брони в руках или в инвентаре, либо {@code null}} */
     public static ItemStack findFrame(Player player) {
         ItemStack main = player.getMainHandItem();
-        if (main.is(PAItems.POWER_ARMOR_FRAME.get())) {
+        if (main.getItem() instanceof PowerArmorFrameItem) {
             return main;
         }
         ItemStack off = player.getOffhandItem();
-        if (off.is(PAItems.POWER_ARMOR_FRAME.get())) {
+        if (off.getItem() instanceof PowerArmorFrameItem) {
             return off;
         }
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(PAItems.POWER_ARMOR_FRAME.get())) {
+            if (stack.getItem() instanceof PowerArmorFrameItem) {
                 return stack;
             }
         }
@@ -174,7 +174,7 @@ public final class SuitActions {
         player.teleportTo(suit.getX(), suit.getY(), suit.getZ());
         suit.setYRot(player.getYRot());
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
-                PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery()));
+                PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
         suit.setOpen(false);
         suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS,
                 1.0F, 1.0F);
@@ -195,7 +195,7 @@ public final class SuitActions {
                     .withStyle(ChatFormatting.DARK_RED), true);
             return false;
         }
-        PowerArmorEntity suit = PAEntities.POWER_ARMOR.get().create(level);
+        PowerArmorEntity suit = PowerArmorFrameItem.createSuit(frame, level);
         if (suit == null) {
             return false;
         }
@@ -281,46 +281,9 @@ public final class SuitActions {
     // Батареи и ремонт
     // ------------------------------------------------------------------
 
-    /**
-     * Заправляет ближайший костюм или каркас содержимым элемента.
-     *
-     * @return true, если энергия куда-то ушла и элемент нужно потратить
-     */
-    public static boolean chargeNearby(Player player, ItemStack cell, InteractionHand hand) {
-        if (!(player instanceof ServerPlayer serverPlayer) || !(cell.getItem() instanceof
-                com.netpass.powerarmor.item.PowerCellItem powerCell)) {
-            return false;
-        }
-        ArmorSettings settings = ArmorSettings.get();
-        int capacity = settings.maxBattery();
-
-        PowerArmorEntity suit = SuitPower.isWearing(player) ? currentSuit(player) : findSuit(player);
-        if (suit != null) {
-            return chargeSuit(player, suit, cell, hand);
-        }
-
-        ItemStack frame = findFrame(player);
-        if (frame != null) {
-            SuitState before = SuitState.of(frame, capacity);
-            SuitState after = powerCell.apply(before, settings, capacity);
-            if (after.energy() == before.energy() && after.durability() == before.durability()) {
-                player.displayClientMessage(Component.translatable("message.powerarmor.battery_full")
-                        .withStyle(ChatFormatting.GRAY), true);
-                return false;
-            }
-            frame.set(PADataComponents.SUIT_STATE, after);
-            finishCharge(player, player.level(), player.blockPosition());
-            consumeCell(player, cell, hand);
-            return true;
-        }
-        player.displayClientMessage(Component.translatable("message.powerarmor.battery_no_target")
-                .withStyle(ChatFormatting.GRAY), true);
-        return false;
-    }
-
     public static boolean chargeSuit(Player player, PowerArmorEntity suit, ItemStack cell, InteractionHand hand) {
         if (!(cell.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem powerCell)) return false;
-        if (suit.isOccupied() || !suit.atRearSocket(player)) {
+        if (suit.isOccupied() || !suit.aimingAtSocket(player)) {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_socket"), true);
             return false;
         }
@@ -393,12 +356,6 @@ public final class SuitActions {
                 net.minecraft.sounds.SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.8F, 1.4F);
         consumeCell(player, kit, hand);
         return true;
-    }
-
-    private static void finishCharge(Player player, Level level, net.minecraft.core.BlockPos pos) {
-        level.playSound(null, pos, PASounds.POWER_ON.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
-        player.displayClientMessage(Component.translatable("message.powerarmor.charged")
-                .withStyle(ChatFormatting.GREEN), true);
     }
 
     private static void consumeCell(Player player, ItemStack stack, InteractionHand hand) {
