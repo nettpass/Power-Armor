@@ -54,6 +54,7 @@ public final class PAEvents {
             SuitAttributes.clear(player);
             return;
         }
+        if (suit.transitioning()) return;
         SuitPowerTick.tick(player, suit);
         var settings = com.netpass.powerarmor.config.ArmorSettings.get();
         if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
@@ -71,6 +72,7 @@ public final class PAEvents {
         if (suit == null) {
             return;
         }
+        if (suit.transitioning()) return;
         DamageSource source = event.getSource();
         float after = SuitProtection.mitigate(player, suit, source, event.getAmount());
         event.setAmount(after);
@@ -115,7 +117,12 @@ public final class PAEvents {
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            SuitActions.exitSuit(player);
+            var suit = SuitActions.currentSuit(player);
+            if (suit != null) {
+                var rear = suit.boardingFeet(0);
+                if (suit.rearClear(player)) player.setPos(rear);
+                SuitActions.release(player, suit);
+            }
             SuitPowerTick.forget(player.getUUID());
         }
     }

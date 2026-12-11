@@ -170,19 +170,18 @@ public final class SuitActions {
         }
         ArmorSettings settings = ArmorSettings.get();
         if (!settings.enabled() || suit.getSuitState().durability() <= 0) return false;
-        suit.setPilot(player);
-        player.teleportTo(suit.getX(), suit.getY(), suit.getZ());
-        suit.setYRot(player.getYRot());
+        if (!suit.atRearSocket(player)) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.board_from_rear"), true);
+            return false;
+        }
+        if (player.isPassenger() || !suit.rearClear(player)) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
+            return false;
+        }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
                 PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
-        suit.setOpen(false);
-        suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS,
-                1.0F, 1.0F);
-        player.displayClientMessage(Component.translatable("message.powerarmor.entered").withStyle(ChatFormatting.GREEN),
-                true);
-        // Очки движения не трогаем: костюм сам регулирует скорость, а не игрок.
-
-        SuitAttributes.apply(player, settings, suit.getSuitState(), true);
+        suit.startBoarding(player, true);
+        suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS, 1F, .85F);
         return true;
     }
 
@@ -199,17 +198,18 @@ public final class SuitActions {
         if (suit == null) {
             return false;
         }
-        suit.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
+        Vec3 placement = player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(1.4));
+        suit.moveTo(placement.x, placement.y, placement.z, player.getYRot(), 0.0F);
+        if (!level.noCollision(suit, suit.getBoundingBox())) return false;
         suit.setSuitState(state);
         suit.setYRot(player.getYRot());
         if (!settings.enabled() || !level.addFreshEntity(suit)) return false;
-        if (!frame.isEmpty() && !player.getAbilities().instabuild) {
-            frame.shrink(1);
+        if (!enterSuit(player, suit)) {
+            suit.discard();
+            return false;
         }
-        level.sendParticles(ParticleTypes.POOF, player.getX(), player.getY() + 1.0, player.getZ(),
-                24, 0.5, 0.9, 0.5, 0.02);
-        level.playSound(null, player.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS, 1.0F, 0.9F);
-        return enterSuit(player, suit);
+        if (!player.getAbilities().instabuild) frame.shrink(1);
+        return true;
     }
 
     /**
@@ -251,30 +251,38 @@ public final class SuitActions {
             }
             return false;
         }
-        ServerLevel level = (ServerLevel) suit.level();
-
-        // Игрок выходит в сторону взгляда: сначала на крышку костюма, потом на землю.
-        Vec3 look = new Vec3(-Math.sin(Math.toRadians(player.getYRot())), 0.0,
-                Math.cos(Math.toRadians(player.getYRot()))).normalize();
-        Vec3 feet = player.position();
-        SuitPowerTick.forget(player.getUUID());
-        suit.setPilot(null);
-        suit.setOpen(true);
-        suit.setPos(feet);
-        suit.setYRot(player.getYRot());
-        SuitAttributes.clear(player);
-        player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
-        for (int side = 0; side < 4; side++) {
-            Vec3 offset = look.yRot(side * (float) Math.PI / 2).scale(-1.25);
-            if (level.noCollision(player, player.getBoundingBox().move(offset))) {
-                player.teleportTo(feet.x + offset.x, feet.y, feet.z + offset.z);
-                break;
-            }
+        if (suit.transitioning()) return false;
+        suit.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
+        if (!suit.rearClear(player)) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
+            return false;
         }
-        level.playSound(null, suit.blockPosition(), PASounds.EXIT.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
-        player.displayClientMessage(Component.translatable("message.powerarmor.exited")
-                .withStyle(ChatFormatting.YELLOW), true);
+        SuitAttributes.clear(player);
+        SuitPowerTick.forget(player.getUUID());
+        suit.startBoarding(serverPlayer, false);
+        suit.level().playSound(null, suit.blockPosition(), PASounds.EXIT.get(), SoundSource.PLAYERS, 1F, .85F);
         return true;
+    }
+
+    public static void finishBoarding(ServerPlayer pilot, PowerArmorEntity suit, boolean entered) {
+        suit.endBoarding();
+        Vec3 feet = entered ? suit.position() : suit.boardingFeet(0);
+        pilot.connection.teleport(feet.x, feet.y, feet.z, suit.getYRot(), 0);
+        if (entered) {
+            SuitAttributes.apply(pilot, ArmorSettings.get(), suit.getSuitState(), true);
+        } else {
+            release(pilot, suit);
+        }
+        pilot.displayClientMessage(Component.translatable(entered ? "message.powerarmor.entered" : "message.powerarmor.exited"), true);
+    }
+
+    public static void release(ServerPlayer pilot, PowerArmorEntity suit) {
+        suit.endBoarding();
+        suit.setPilot(null);
+        suit.setOpen(false);
+        SuitAttributes.clear(pilot);
+        SuitPowerTick.forget(pilot.getUUID());
+        pilot.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
     }
 
     // ------------------------------------------------------------------

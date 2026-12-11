@@ -20,6 +20,7 @@ public final class PAClientEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        BoardingCamera.update(minecraft);
         if (minecraft.level != null && !minecraft.isPaused()) {
             minecraft.level.players().forEach(SuitGait::update);
         }
@@ -41,6 +42,11 @@ public final class PAClientEvents {
     public static void renderPilot(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof net.minecraft.client.player.AbstractClientPlayer player)
                 || !ClientSuitState.isWearing(player)) return;
+        if (!player.level().getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class,
+                player.getBoundingBox().inflate(3), e -> e.transitioning() && e.pilotedBy(player)).isEmpty()) {
+            event.setCanceled(true);
+            return;
+        }
         PlayerSuitRenderer.INSTANCE.renderSuitFor(player, event.getPoseStack(), event.getMultiBufferSource(),
                 event.getPackedLight(), event.getPartialTick());
         if (com.netpass.powerarmor.config.ArmorSettings.get().hidePlayerModel()) event.setCanceled(true);

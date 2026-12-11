@@ -50,5 +50,7 @@
   "item.powerarmor.t45_frame": "Каркас T-45",
   "entity.powerarmor.t45": "T-45",
   "hud.powerarmor.insert": "%s · Вставить элемент",
-  "hud.powerarmor.lock": "%s · Повернуть фиксатор"
+  "hud.powerarmor.lock": "%s · Повернуть фиксатор",
+  "message.powerarmor.rear_blocked": "Освободите место за спиной брони для посадки и выхода",
+  "message.powerarmor.board_from_rear": "Подойдите к броне сзади, чтобы забраться внутрь"
 }

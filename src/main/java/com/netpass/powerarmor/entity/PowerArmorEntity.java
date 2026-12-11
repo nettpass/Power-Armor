@@ -1,7 +1,9 @@
 package com.netpass.powerarmor.entity;
 
 import com.netpass.powerarmor.config.ArmorSettings;
-import com.netpass.powerarmor.item.PowerArmorFrameItem;
+import com.netpass.powerarmor.suit.BoardingMotion;
+import com.netpass.powerarmor.suit.SuitActions;
+import net.minecraft.server.level.ServerPlayer;
 import com.netpass.powerarmor.registry.PAAttachments;
 import com.netpass.powerarmor.registry.PAItems;
 import com.netpass.powerarmor.registry.PASounds;
@@ -67,6 +69,55 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
     private boolean pendingFusionCore;
     private int closeAfter;
+    // Signed end tick: positive for entry, negative for exit, zero while parked or driven.
+    private static final EntityDataAccessor<Long> BOARDING_END =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
+
+    public boolean transitioning() { return entityData.get(BOARDING_END) != 0; }
+
+    public boolean entering() { return entityData.get(BOARDING_END) > 0; }
+
+    public Player boardingPilot() {
+        return transitioning() && level().getEntity(entityData.get(PILOT)) instanceof Player p ? p : null;
+    }
+
+    public float boardingPhase(float partial) {
+        long end = entityData.get(BOARDING_END);
+        float elapsed = 1 - net.minecraft.util.Mth.clamp(
+                (Math.abs(end) - level().getGameTime() - partial) / BoardingMotion.TICKS, 0, 1);
+        return end > 0 ? elapsed : 1 - elapsed;
+    }
+
+    public Vec3 boardingFeet(float phase) {
+        return position().add(BoardingMotion.localFeet(phase).yRot((float)Math.toRadians(180 - getYRot())));
+    }
+
+    public boolean rearClear(Player pilot) {
+        Vec3 rear = boardingFeet(0);
+        var box = pilot.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(rear);
+        Vec3 travel = position().subtract(rear);
+        return level().getWorldBorder().isWithinBounds(box)
+                && !level().getBlockCollisions(pilot, box.expandTowards(travel).inflate(0, .01, 0).move(0,.03,0)).iterator().hasNext();
+    }
+
+    public void startBoarding(ServerPlayer pilot, boolean enter) {
+        setPilot(pilot);
+        setOpen(false);
+        long end = level().getGameTime() + BoardingMotion.TICKS;
+        entityData.set(BOARDING_END, enter ? end : -end);
+        guidePilot(pilot, enter ? 0 : 1, true);
+    }
+
+    public void endBoarding() { entityData.set(BOARDING_END, 0L); }
+
+    private void guidePilot(ServerPlayer player, float phase, boolean align) {
+        Vec3 feet = boardingFeet(phase);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0;
+        if (align || player.position().distanceToSqr(feet) > .0009)
+            player.connection.teleport(feet.x, feet.y, feet.z, getYRot(), 0);
+    }
+
     private float previousHatch;
     private float hatch;
     private double energyRemainder;
@@ -103,6 +154,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_STATE, SuitState.EMPTY);
         builder.define(PILOT, -1);
+        builder.define(BOARDING_END, 0L);
         builder.define(DATA_OPEN, false);
         builder.define(SERVICE_END, -1L);
         builder.define(SERVICE_OPERATOR, 0);
@@ -311,8 +363,17 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         if (!isOccupied()) return;
         if (!(level().getEntity(entityData.get(PILOT)) instanceof Player pilot) || !pilot.isAlive()
                 || !pilot.getData(PAAttachments.SUIT_LINK).suit().filter(getUUID()::equals).isPresent()) {
+            endBoarding();
             setPilot(null);
-            setOpen(true);
+            setOpen(false);
+            return;
+        }
+        if (transitioning() && pilot instanceof ServerPlayer serverPilot) {
+            if (level().getGameTime() >= Math.abs(entityData.get(BOARDING_END))) {
+                SuitActions.finishBoarding(serverPilot, this, entering());
+            } else {
+                guidePilot(serverPilot, boardingPhase(0), false);
+            }
             return;
         }
         setPos(pilot.position());

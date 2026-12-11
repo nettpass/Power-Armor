@@ -50,5 +50,7 @@
   "item.powerarmor.t45_frame": "T-45 power armor frame",
   "entity.powerarmor.t45": "T-45",
   "hud.powerarmor.insert": "%s · Insert core",
-  "hud.powerarmor.lock": "%s · Turn locking ring"
+  "hud.powerarmor.lock": "%s · Turn locking ring",
+  "message.powerarmor.rear_blocked": "Clear the space behind the armor to enter or exit",
+  "message.powerarmor.board_from_rear": "Approach the back of the suit to climb in"
 }

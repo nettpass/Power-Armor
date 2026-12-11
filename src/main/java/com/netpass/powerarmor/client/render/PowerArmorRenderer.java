@@ -37,10 +37,12 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
     @Override
     public void render(PowerArmorEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        if (entity.isInvisible() || entity.isOccupied()) {
+        if (entity.isInvisible() || (entity.isOccupied() && !entity.transitioning())) {
             return;
         }
-        double hatch = entity.hatchTime(partialTick);
+        float phase = entity.boardingPhase(partialTick);
+        double hatch = entity.transitioning() ? .75 * com.netpass.powerarmor.suit.BoardingMotion.aperture(phase)
+                : entity.hatchTime(partialTick);
         String clip = entity.servicing() ? "service" : hatch > 0 ? "open" : "stand";
         double time = entity.servicing() ? entity.serviceTime(partialTick) : hatch;
         BedrockAnimation animation = SuitAssets.byName(clip);
@@ -53,6 +55,8 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
         poseStack.translate(0.0, MODEL_Y_OFFSET, 0.0);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(entity)));
         SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(entity.isT45()), animation, time, packedLight, SCALE, entity.isPowered() || entity.servicing());
+        if (entity.boardingPilot() instanceof net.minecraft.client.player.AbstractClientPlayer pilot)
+            BoardingPilotRenderer.render(pilot, phase, poseStack, buffer, packedLight);
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (entity.servicing() && mc.player != null && !mc.player.isInvisible() && entity.operatedBy(mc.player)
                 && mc.options.getCameraType().isFirstPerson()) {

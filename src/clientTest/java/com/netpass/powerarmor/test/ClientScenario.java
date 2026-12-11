@@ -91,13 +91,30 @@ public final class ClientScenario {
         ++ticks;
         if (Boolean.getBoolean("powerarmor.captureMotion") && ticks % 2 == 0) {
             if (ticks >= 108 && ticks <= 150) screenshot(mc, "service-" + ticks);
-            if (ticks >= 236 && ticks <= 276) screenshot(mc, "stride-" + ticks);
-            if (ticks >= 294 && ticks <= 324) screenshot(mc, "sprint-" + ticks);
+            if (ticks >= 308 && ticks <= 348) screenshot(mc, "stride-" + (ticks - 72));
+            if (ticks >= 366 && ticks <= 396) screenshot(mc, "sprint-" + (ticks - 72));
         }
-        switch (ticks) {
+        if ((ticks >= 176 && ticks <= 246) || (ticks >= 454 && ticks <= 522)) {
+            boolean entry = ticks <= 246;
+            int age = ticks - (entry ? 175 : 452);
+            if (Boolean.getBoolean("powerarmor.captureMotion"))
+                screenshot(mc, (entry ? "entry-" : "exit-") + age);
+            if (age == 28 || age == 45) {
+                check(mc.getCameraEntity() != mc.player, "boarding camera shows the pilot");
+                server(mc,p -> {
+                    var suit = SuitActions.currentSuit(p);
+                    check(suit != null && suit.transitioning() && suit.entering() == entry, "reserved suit during transition");
+                    check(suit.boardingPilot() == p && suit.position().distanceTo(p.position()) > .15,
+                            "visible pilot travels between rear step and cockpit");
+                });
+            }
+        }
+        int scenario = ticks <= 175 ? ticks : ticks <= 247 ? -1 :
+                ticks <= 452 ? ticks - 72 : ticks <= 524 ? -1 : ticks - 144;
+        switch (scenario) {
             case 20 -> server(mc, p -> {
                 var level = p.serverLevel();
-                for (int x=-8; x<=8; x++) for (int z=-8; z<=8; z++)
+                for (int x=-24; x<=24; x++) for (int z=-24; z<=24; z++)
                     level.setBlockAndUpdate(new BlockPos(x,-60,z), Blocks.SMOOTH_STONE.defaultBlockState());
                 level.setDayTime(2500);
                 p.connection.teleport(2.2,-59,3.6,0,0);
@@ -125,6 +142,7 @@ public final class ClientScenario {
             case 90 -> server(mc,p -> {
                 var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                 check(!suit.servicing() && p.getMainHandItem().getCount()==2, "front access refused without consuming power cell");
+                check(!SuitActions.enterSuit(p,suit) && !suit.isOccupied(), "entry from in front refused");
                 p.connection.teleport(1.45,-59,-1.65,24,-22);
             });
             case 96 -> clickSuit(mc);
@@ -160,8 +178,9 @@ public final class ClientScenario {
                 });
                 screenshot(mc,"t60-socket-seated");
             }
-            case 175 -> {mc.options.hideGui=false;PANetwork.sendAction(SuitActionPayload.TOGGLE);}
+            case 175 -> {mc.options.hideGui=true;PANetwork.sendAction(SuitActionPayload.TOGGLE);}
             case 196 -> {
+                check(mc.getCameraEntity() == mc.player, "restored camera after entry");
                 check(ClientSuitState.link(mc.player).t45() == T45 && ClientSuitState.isWearing(mc.player),"wearing state synchronized to client");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
                 server(mc,p -> {
@@ -204,7 +223,7 @@ public final class ClientScenario {
                 double phase = Math.abs(com.netpass.powerarmor.client.GaitProbe.phase(mc.player) - phaseStart);
                 check(travel < normalTravel * .8 && normalPhase > .05 && travel > .1
                         && Math.abs(phase/travel - normalPhase/normalTravel) < .035,
-                        "gait phase per block matches at regular and reduced walking speeds");
+                        "gait phase per block at regular and reduced walking speeds: " + normalPhase + "/" + normalTravel + " and " + phase + "/" + travel);
                 server(mc,p -> p.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN));
             }
             case 280 -> {
@@ -219,7 +238,7 @@ public final class ClientScenario {
                 mc.options.keySprint.setDown(false);
                 mc.options.keyUp.setDown(false);
                 mc.options.keyRight.setDown(false);
-                mc.options.hideGui=false;
+                mc.options.hideGui=true;
                 server(mc,p -> {
                     check(p.position().distanceTo(start)>2,"walked in armor using client movement");
                     check(SuitActions.currentSuit(p).getSuitState().energy()<charged,"movement consumed energy");
@@ -227,6 +246,7 @@ public final class ClientScenario {
                 PANetwork.sendAction(SuitActionPayload.TOGGLE);
             }
             case 405 -> {
+                check(mc.getCameraEntity() == mc.player, "restored camera after exit");
                 check(!ClientSuitState.isWearing(mc.player),"exit synchronized to client");
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
