@@ -89,8 +89,9 @@ public final class PAEvents {
         SuitPowerTick.tick(player, suit);
         var settings = com.netpass.powerarmor.config.ArmorSettings.forModel(suit.series());
         SuitAttributes.updateSprint(player, settings, suit.isPowered());
-        if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
-            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.series()));
+        if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()
+                || link.coreInstalled() != suit.coreInstalled()) {
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit, settings.maxBattery()));
         }
     }
 

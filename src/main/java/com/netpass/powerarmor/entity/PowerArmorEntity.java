@@ -2,6 +2,7 @@ package com.netpass.powerarmor.entity;
 
 import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.suit.SuitBody;
+import com.netpass.powerarmor.suit.ModelStyle;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.MoverType;
 import com.netpass.powerarmor.config.ArmorSettings;
@@ -38,8 +39,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     /** Открыт ли люк (после выхода игрока костюм стоит «раскрытым»). */
     private static final EntityDataAccessor<Boolean> DATA_OPEN =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
-    /** Горит ли индикатор заряда. */
-    private static final EntityDataAccessor<Boolean> DATA_POWERED =
+    // A flat battery occupies the socket until the extraction finishes.
+    private static final EntityDataAccessor<Boolean> CORE_INSTALLED =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> REMOVING =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
 
     /** Время жизни в тиках — по нему идут анимации. */
@@ -59,6 +62,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     private static final EntityDataAccessor<Boolean> NEEDS_LOCK =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
     private boolean pendingFusionCore;
+    private java.util.UUID extractionOwner;
     private static final int HATCH_TICKS = 15;
     private static final EntityDataAccessor<Long> HATCH_END =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
@@ -140,6 +144,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     public PowerArmorEntity(EntityType<?> type, Level level, SuitSeries series) {
         super(type, level);
         this.series = series;
+        updateSize();
         this.blocksBuilding = true;
     }
 
@@ -157,7 +162,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         builder.define(SERVICE_END, -1L);
         builder.define(SERVICE_OPERATOR, 0);
         builder.define(NEEDS_LOCK, false);
-        builder.define(DATA_POWERED, false);
+        builder.define(CORE_INSTALLED, true);
+        builder.define(REMOVING, false);
     }
 
     /** {@return состояние костюма} */
@@ -168,7 +174,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     /** Записывает состояние костюма и обновляет индикатор заряда. */
     public void setSuitState(SuitState state) {
         this.entityData.set(DATA_STATE, state);
-        this.entityData.set(DATA_POWERED, state.powered());
+        if (state.powered()) entityData.set(CORE_INSTALLED, true);
     }
 
     /** {@return true, если люк открыт} */
@@ -200,6 +206,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     public float serviceTime(float partialTick) {
         long remaining = entityData.get(SERVICE_END) - level().getGameTime();
+        if (removing()) return net.minecraft.util.Mth.clamp((remaining - partialTick) / 20F,
+                0F, SERVICE_TICKS / 20F);
         if (readyToLock()) return (SERVICE_TICKS - LOCK_TICKS) / 20F;
         return net.minecraft.util.Mth.clamp((SERVICE_TICKS - remaining + partialTick) / 20F,
                 0F, SERVICE_TICKS / 20F);
@@ -222,7 +230,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     public boolean aimingAtSocket(Player player) {
         if (!atRearSocket(player)) return false;
         Vec3 back = Vec3.directionFromRotation(0, getYRot()).scale(-1);
-        Vec3 center = position().add(back.scale(0.46)).add(0, 21.2 / 16, 0);
+        Vec3 center = position().add(back.scale(0.46)).add(0, 21.2 * ModelStyle.bodyScale() / 16, 0);
         Vec3 eye = player.getEyePosition();
         Vec3 ray = player.getLookAngle();
         double facing = ray.dot(back);
@@ -262,6 +270,46 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         return entityData.get(NEEDS_LOCK) && entityData.get(SERVICE_END) - level().getGameTime() <= LOCK_TICKS;
     }
 
+    public boolean coreInstalled() {
+        return entityData.get(CORE_INSTALLED);
+    }
+
+    public boolean depleted() {
+        return coreInstalled() && !isPowered();
+    }
+
+    public boolean removing() {
+        return entityData.get(REMOVING);
+    }
+
+    private void extract(Player player, InteractionHand hand) {
+        setOperator(player, hand);
+        extractionOwner = player.getUUID();
+        entityData.set(REMOVING, true);
+        entityData.set(NEEDS_LOCK, false);
+        entityData.set(SERVICE_END, level().getGameTime() + SERVICE_TICKS);
+        level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,
+                SoundSource.BLOCKS, .7F, .72F);
+    }
+
+    private void finishExtraction() {
+        // Commit the empty socket before handing out the item. Never use a transient
+        // entity ID to identify the recipient after a chunk or world reload.
+        var owner = extractionOwner == null ? null : level().getPlayerByUUID(extractionOwner);
+        extractionOwner = null;
+        entityData.set(REMOVING, false);
+        entityData.set(SERVICE_END, -1L);
+        if (!depleted()) return;
+        entityData.set(CORE_INSTALLED, false);
+        energyRemainder = 0;
+        var spent = new ItemStack(PAItems.DEPLETED_CORE.get());
+        if (owner != null && owner.isAlive() && owner.distanceToSqr(this) <= 16) {
+            if (!owner.addItem(spent)) owner.drop(spent, false);
+        } else {
+            spawnAtLocation(spent, 1F);
+        }
+    }
+
     public void startService(boolean fusionCore, Player player, InteractionHand hand) {
         setOperator(player, hand);
         entityData.set(NEEDS_LOCK, true);
@@ -280,6 +328,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                     SoundSource.BLOCKS, 0.8F, 0.78F);
         }
         if (remaining > 0) return;
+        if (removing()) {
+            finishExtraction();
+            return;
+        }
         var settings = ArmorSettings.forModel(series);
         var item = pendingFusionCore ? PAItems.FUSION_CORE.get() : PAItems.POWER_CELL.get();
         setSuitState(item.apply(getSuitState(), settings, settings.maxBattery()));
@@ -289,7 +341,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     /** {@return true, если в костюме есть заряд} */
     public boolean isPowered() {
-        return this.entityData.get(DATA_POWERED);
+        return getSuitState().powered();
     }
 
     /** {@return true, если внутри уже кто-то есть} */
@@ -419,8 +471,18 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     }
 
     @Override
+    public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return SuitBody.standing();
+    }
+
+    public void updateSize() {
+        if (getBbHeight() != SuitBody.standing().height()) refreshDimensions();
+    }
+
+    @Override
     public void tick() {
         super.tick();
+        updateSize();
         ageTicks++;
         if (level().isClientSide) return;
         if (servicing()) tickService();
@@ -451,7 +513,13 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (!servicing() && !(isOpen() && player.isShiftKeyDown() && held.isEmpty())
+        // After dismount the raised hatch covers the socket. One sneak-click closes it,
+        // a separate sneak-click anywhere on the back operates the closed socket.
+        boolean rearShortcut = hand == InteractionHand.MAIN_HAND && held.isEmpty()
+                && player.isShiftKeyDown() && !isOccupied() && atRearSocket(player);
+        boolean extract = !servicing() && depleted() && !isOccupied() && !isOpen() && !hatchMoving()
+                && held.isEmpty() && hand == InteractionHand.MAIN_HAND && (rearShortcut || aimingAtSocket(player));
+        if (!extract && !servicing() && !rearShortcut
                 && hand == InteractionHand.MAIN_HAND
                 && !(held.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem)
                 && !held.is(PAItems.SERVO_REPAIR_KIT.get())
@@ -466,6 +534,21 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                 entityData.set(SERVICE_END, level().getGameTime() + LOCK_TICKS);
                 player.swing(hand, true);
             }
+            return InteractionResult.CONSUME;
+        }
+
+        if (extract) {
+            extract(player, hand);
+            return InteractionResult.CONSUME;
+        }
+        if (rearShortcut && !isOpen() && !hatchMoving()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    coreInstalled() ? "message.powerarmor.still_charged" : "message.powerarmor.empty_socket"), true);
+            return InteractionResult.CONSUME;
+        }
+        if (held.is(PAItems.DEPLETED_CORE.get())) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.powerarmor.spent_cell"), true);
             return InteractionResult.CONSUME;
         }
 
@@ -546,6 +629,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         tag.putInt("Durability", state.durability());
         tag.putInt("MaxDurability", state.maxDurability());
         tag.putBoolean("Open", isOpen());
+        tag.putBoolean("CoreInstalled", coreInstalled());
+        if (removing() && extractionOwner != null) tag.putUUID("ExtractionOwner", extractionOwner);
         if (servicing()) {
             tag.putLong("ServiceEnd", entityData.get(SERVICE_END));
             tag.putBoolean("FusionCorePending", pendingFusionCore);
@@ -561,7 +646,11 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         setOpen(tag.getBoolean("Open"));
         entityData.set(SERVICE_END, tag.contains("ServiceEnd") ? tag.getLong("ServiceEnd") : -1L);
         pendingFusionCore = tag.getBoolean("FusionCorePending");
-        entityData.set(NEEDS_LOCK, tag.getBoolean("NeedsLock"));
+        // Before 1.11 a depleted suit had no explicit socket state.
+        entityData.set(CORE_INSTALLED, isPowered() || !tag.contains("CoreInstalled") || tag.getBoolean("CoreInstalled"));
+        extractionOwner = servicing() && tag.hasUUID("ExtractionOwner") ? tag.getUUID("ExtractionOwner") : null;
+        entityData.set(REMOVING, extractionOwner != null);
+        entityData.set(NEEDS_LOCK, !removing() && tag.getBoolean("NeedsLock"));
         energyRemainder = net.minecraft.util.Mth.clamp(tag.getDouble("EnergyRemainder"), 0, 0.999999);
     }
 

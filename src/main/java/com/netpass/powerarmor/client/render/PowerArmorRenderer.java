@@ -46,15 +46,20 @@ public class PowerArmorRenderer extends EntityRenderer<PowerArmorEntity> {
         String clip = entity.servicing() ? "service" : hatch > 0 ? "open" : "stand";
         double time = entity.servicing() ? entity.serviceTime(partialTick) : hatch;
         BedrockAnimation animation = SuitAssets.byName(clip);
+        boolean opening = clip.equals("open") && com.netpass.powerarmor.suit.ModelStyle.tall();
+        if (opening) time = animation.length() * hatch / .75D;
 
         poseStack.pushPose();
         // Модель нарисована лицом к +Z, а сущность смотрит по -Z, поэтому
         // поворачиваем её на 180 градусов вокруг вертикали.
         poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F - entityYaw));
-        // 1/16 переводит пиксели модели в блоки: костюм получается ростом 2.05 блока.
+        // Одна единица Blockbench равна 1/16 блока.
         poseStack.translate(0.0, MODEL_Y_OFFSET, 0.0);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(entity)));
-        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(entity.series()), animation, time, packedLight, SCALE, entity.isPowered() || entity.servicing());
+        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(entity.series()), animation, time,
+                opening ? SuitAssets.byName("stand") : null, 0,
+                opening ? com.netpass.powerarmor.suit.BoardingMotion.ease((float) hatch, 0, .25F) : 1,
+                packedLight, SCALE, entity.coreInstalled() || entity.servicing(), entity.depleted(), null);
         if (entity.boardingPilot() instanceof net.minecraft.client.player.AbstractClientPlayer pilot)
             BoardingPilotRenderer.render(pilot, phase, poseStack, buffer, packedLight);
         var mc = net.minecraft.client.Minecraft.getInstance();

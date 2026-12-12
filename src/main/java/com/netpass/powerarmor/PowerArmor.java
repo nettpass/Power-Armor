@@ -57,6 +57,8 @@ public class PowerArmor {
         PAMenus.MENUS.register(modBus);
 
         modBus.addListener(PowerArmorConfig::onLoad);
+        modBus.addListener(com.netpass.powerarmor.config.ConfigReload::onReload);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(new com.netpass.powerarmor.config.ConfigReload());
         container.registerConfig(ModConfig.Type.COMMON, PowerArmorConfig.SPEC);
     }
 

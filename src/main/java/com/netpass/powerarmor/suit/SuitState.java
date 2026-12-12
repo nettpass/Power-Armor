@@ -111,10 +111,15 @@ public record SuitState(int energy, int durability, int maxDurability) {
         return stored.fit(settings);
     }
 
+    // Only a truly exhausted core can be removed. Never round residual power to zero.
+    public static String chargePercent(float fraction) {
+        return fraction > 0 && fraction < .01F ? "<1" : Integer.toString(Math.round(fraction * 100));
+    }
+
     /** {@return строка заряда для подсказки} */
     public Component batteryLine(int capacity) {
         return Component.translatable("tooltip.powerarmor.battery",
-                        Math.round(energyFraction(capacity) * 100.0F))
+                        chargePercent(energyFraction(capacity)))
                 .withStyle(powered() ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 }

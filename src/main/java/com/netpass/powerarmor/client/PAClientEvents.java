@@ -113,10 +113,16 @@ public final class PAClientEvents {
                 com.netpass.powerarmor.client.anim.SuitAssets.texture(ClientSuitState.link(event.getPlayer()).series())));
         pose.pushPose();
         pose.translate((right ? -6 : 6) / 16F, 2 / 16F, 0);
-        pose.scale(-0.84F, -0.84F, 0.84F);
+        pose.scale(-0.84F, -0.84F / com.netpass.powerarmor.suit.ModelStyle.bodyScale(), 0.84F);
         pose.translate(-upper.pivot()[0] / 16F, -upper.pivot()[1] / 16F, 0);
         com.netpass.powerarmor.client.anim.SuitMeshRenderer.drawBone(pose, vertices, forearm, event.getPackedLight(), 1 / 16F);
         com.netpass.powerarmor.client.anim.SuitMeshRenderer.drawBone(pose, vertices, upper, event.getPackedLight(), 1 / 16F);
+        String side = right ? "right_" : "left_";
+        for (String part : new String[]{"cuff", "bicep"}) {
+            var panel = model.bone(side + part);
+            if (panel != null) com.netpass.powerarmor.client.anim.SuitMeshRenderer.drawBone(
+                    pose, vertices, panel, event.getPackedLight(), 1 / 16F);
+        }
         pose.popPose();
         event.setCanceled(true);
     }

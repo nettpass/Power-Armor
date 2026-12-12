@@ -52,6 +52,7 @@ final class PilotMotion implements SuitMeshRenderer.Layer {
         if (channel == BedrockAnimation.Channel.POSITION) {
             if (bone.equals("hips")) {
                 v[1] -= 6.22F * crouch + 5.2F * prone + (seated ? 5 : 0);
+                v[1] *= com.netpass.powerarmor.suit.ModelStyle.bodyScale();
                 v[2] += 1.85F * crouch;
             }
             return;

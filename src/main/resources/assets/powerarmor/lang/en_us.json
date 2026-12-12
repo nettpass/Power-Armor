@@ -66,5 +66,16 @@
   "entity.powerarmor.t51b": "T-51b",
   "item.powerarmor.x01_frame": "X-01 power armor frame",
   "entity.powerarmor.x01": "X-01",
-  "entity.powerarmor.power_armor": "T-60"
+  "entity.powerarmor.power_armor": "T-60",
+  "item.powerarmor.depleted_core": "Depleted Power Core",
+  "message.powerarmor.extract_first": "Remove the depleted core with an empty hand first",
+  "message.powerarmor.spent_cell": "A depleted core cannot supply power",
+  "hud.powerarmor.extract": "%s · Remove depleted core",
+  "hud.powerarmor.free_hand": "Empty your main hand to remove the core",
+  "hud.powerarmor.removing": "Removing core…",
+  "hud.powerarmor.close_for_extraction": "%2$s + %1$s · Close back to remove core",
+  "hud.powerarmor.extract_rear": "%2$s + %1$s · Remove depleted core",
+  "hud.powerarmor.no_core": "No battery",
+  "message.powerarmor.empty_socket": "Empty socket · Insert a battery",
+  "message.powerarmor.still_charged": "Only a fully depleted core can be removed"
 }

@@ -40,7 +40,7 @@ final class BoardingCamera {
             return;
         }
         if (camera != null) return;
-        var focus = suit.boardingFeet(0).lerp(suit.position(), .61).add(0,1.25,0);
+        var focus = suit.boardingFeet(0).lerp(suit.position(), .61).add(0,com.netpass.powerarmor.suit.ModelStyle.tall() ? 1.5 : 1.25,0);
         Vec3 eye = focus;
         for (double side : new double[]{1,-1,0}) {
             Vec3 offset = new Vec3(2.65*side,.58,1.98).yRot((float)Math.toRadians(180-suit.getYRot()));

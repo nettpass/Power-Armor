@@ -75,8 +75,8 @@ public final class SuitPowerTick {
         }
         int cost = suit.consumeFraction(settings.batteryPerJump());
         suit.setSuitState(state.withEnergy(state.energy() - cost));
-        // Прыжок с разрядом «в ноль» сразу гасит подсветку и бонусы.
-        SuitAttributes.apply(player, settings, suit.getSuitState(), true);
+        // Сообщение о разряде должно появляться и при расходе последней единицы на прыжок.
+        if (suit.depleted()) onDepleted(player, suit);
     }
 
     private static void onDepleted(ServerPlayer player, PowerArmorEntity suit) {

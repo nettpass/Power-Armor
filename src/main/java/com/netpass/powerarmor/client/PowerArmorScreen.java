@@ -49,7 +49,7 @@ public final class PowerArmorScreen extends AbstractContainerScreen<PowerArmorMe
             int capacity = this.menu.capacity(player);
             float energy = state.energyFraction(capacity);
             graphics.fill(x + 24, y + 60, x + 152, y + 66, 0xFF000000);
-            graphics.fill(x + 25, y + 61, x + 25 + Math.round(126 * energy), y + 65, 0xFFB9FF8A);
+            graphics.fill(x + 25, y + 61, x + 25 + (state.powered() ? Math.max(1, Math.round(126 * energy)) : 0), y + 65, 0xFFB9FF8A);
             float durability = state.durabilityFraction();
             graphics.fill(x + 24, y + 68, x + 152, y + 74, 0xFF000000);
             graphics.fill(x + 25, y + 69, x + 25 + Math.round(126 * durability), y + 73, 0xFFE0C060);

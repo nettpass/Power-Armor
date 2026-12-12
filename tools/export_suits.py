@@ -1,4 +1,4 @@
-"""Export axis-aligned per-face UVs and embedded textures from the three Blockbench projects."""
+"""Export axis-aligned per-face UVs and embedded textures from the Blockbench projects."""
 import base64
 import json
 from pathlib import Path
@@ -27,8 +27,8 @@ def convert_cube(cube):
             'pivot': mirror(cube['origin']), 'rotation': [-x, -y, z], 'uv': faces}
 
 
-def export(model):
-    project = json.loads((ROOT / 'art' / (model + '.bbmodel')).read_text(encoding='utf8'))
+def export(model, tall=False):
+    project = json.loads((ROOT / 'art' / ('tall' if tall else '') / (model + '.bbmodel')).read_text(encoding='utf8'))
     name = project['model_identifier']
     groups = {g['uuid']: g for g in project['groups']}
     elements = {e['uuid']: e for e in project['elements']}
@@ -51,7 +51,12 @@ def export(model):
     assert not elements
     texture, = project['textures']
     image = base64.b64decode(texture['source'].split(',', 1)[1], validate=True)
-    (ASSETS / 'textures/entity' / (name + '.png')).write_bytes(image)
+    texture_path = ASSETS / 'textures/entity' / (name.removesuffix('_tall') + '.png')
+    if tall:
+        # Both geometries share a single atlas.
+        assert texture_path.read_bytes() == image, model
+    else:
+        texture_path.write_bytes(image)
     description = {'identifier': 'geometry.' + name,
                    'texture_width': texture['uv_width'], 'texture_height': texture['uv_height'],
                    'visible_bounds_width': 3, 'visible_bounds_height': 4, 'visible_bounds_offset': [0, 1.25, 0]}
@@ -59,6 +64,30 @@ def export(model):
     (ASSETS / 'geo' / (name + '.geo.json')).write_bytes((json.dumps(geo, separators=(',', ':'))+'\n').encode())
 
 
+    return project
+
+
+def opening(project):
+    # Mirror Blockbench's X axis, as for the runtime geometry. A reflection
+    # reverses rotations around Y and Z. The game maps hatch progress onto this clip.
+    clip = next(a for a in project['animations'] if a['name'] == 'open')
+    bones = {}
+    for track in clip['animators'].values():
+        channels = bones[track['name']] = {}
+        for frame in track['keyframes']:
+            channel = frame['channel']
+            x, y, z = (float(frame['data_points'][0][key]) for key in 'xyz')
+            channels.setdefault(channel, {})[str(frame['time'])] = (
+                [-x, y, z] if channel == 'position' else [x, -y, -z])
+    return {'loop': False, 'animation_length': clip['length'], 'bones': bones}
+
+
 if __name__ == '__main__':
     for series in ['T-51b', 'X-01', 'Raider']:
         export(series)
+
+    clips = [opening(export(series, tall=True)) for series in ['T-45', 'T-60', 'T-51b', 'X-01', 'Raider']]
+    assert all(clip == clips[0] for clip in clips)
+    animation = {'format_version': '1.8.0', 'animations': {'open_tall': clips[0]}}
+    (ASSETS / 'animations/powerarmor_tall.animation.json').write_bytes(
+        (json.dumps(animation, separators=(',', ':')) + '\n').encode())

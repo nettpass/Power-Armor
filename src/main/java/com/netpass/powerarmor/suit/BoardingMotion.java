@@ -21,7 +21,7 @@ public final class BoardingMotion {
         float step = ease(phase, .18F, .46F);
         float pull = ease(phase, .40F, .75F);
         double rear = 1.40 - .60 * step - .80 * pull;
-        double lift = .10 * step + .23 * pull + .12 * step * (1 - pull);
+        double lift = .10 * step + (ModelStyle.tall() ? .73 : .23) * pull + .12 * step * (1 - pull);
         return new Vec3(.08 * step * (1 - pull), lift, rear);
     }
 }

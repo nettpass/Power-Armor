@@ -45,6 +45,10 @@ public final class PAItems {
                     properties -> new PowerCellItem(properties, 1.0F, 0),
                     new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
 
+    /** Извлечённый блок не является источником энергии. */
+    public static final DeferredItem<Item> DEPLETED_CORE =
+            ITEMS.registerSimpleItem("depleted_core", new Item.Properties().stacksTo(16));
+
     /** Ремкомплект сервоприводов: чинит прочность костюма. */
     public static final DeferredItem<ServoRepairKitItem> SERVO_REPAIR_KIT =
             ITEMS.registerItem("servo_repair_kit", ServoRepairKitItem::new, new Item.Properties());

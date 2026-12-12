@@ -1,6 +1,7 @@
 package com.netpass.powerarmor.client.anim;
 
 import com.netpass.powerarmor.suit.SuitSeries;
+import com.netpass.powerarmor.suit.ModelStyle;
 import com.netpass.powerarmor.PowerArmor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -24,10 +25,12 @@ public final class SuitAssets {
             ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, "animations/powerarmor_t60.animation.json");
     /** Геометрия и текстуры серий. */
     private static final Map<SuitSeries, ResourceLocation> GEO = new java.util.EnumMap<>(SuitSeries.class);
+    private static final Map<SuitSeries, ResourceLocation> TALL = new java.util.EnumMap<>(SuitSeries.class);
     private static final Map<SuitSeries, ResourceLocation> TEXTURES = new java.util.EnumMap<>(SuitSeries.class);
     static {
         for (var series : SuitSeries.values()) {
             GEO.put(series, PowerArmor.id("geo/powerarmor_" + series.id + ".geo.json"));
+            TALL.put(series, PowerArmor.id("geo/powerarmor_" + series.id + "_tall.geo.json"));
             TEXTURES.put(series, PowerArmor.id("textures/entity/powerarmor_" + series.id + ".png"));
         }
     }
@@ -41,7 +44,7 @@ public final class SuitAssets {
 
     /** {@return модель костюма, загружается при первом обращении} */
     public static BedrockModel model(SuitSeries series) {
-        return MODELS.computeIfAbsent(GEO.get(series), path -> {
+        return MODELS.computeIfAbsent((ModelStyle.tall() ? TALL : GEO).get(series), path -> {
             String json = read(path);
             if (json == null) throw new IllegalStateException("Missing power armor geometry " + path);
             return BedrockModel.parse(json);
@@ -61,6 +64,8 @@ public final class SuitAssets {
                 return animations;
             }
             animations = BedrockAnimation.parse(json);
+            String tall = read(PowerArmor.id("animations/powerarmor_tall.animation.json"));
+            if (tall != null) animations.putAll(BedrockAnimation.parse(tall));
         }
         return animations;
     }
@@ -89,7 +94,8 @@ public final class SuitAssets {
     }
 
     public static BedrockAnimation byName(String name) {
-        return BY_POSE.computeIfAbsent(name, key -> {
+        String variant = ModelStyle.tall() && name.equals("open") ? "open_tall" : name;
+        return BY_POSE.computeIfAbsent(variant, key -> {
             BedrockAnimation found = animations().get(key);
             if (found == null) {
                 PowerArmor.LOGGER.warn("Анимация '{}' отсутствует, используется idle", key);

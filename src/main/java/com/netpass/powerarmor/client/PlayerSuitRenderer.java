@@ -43,7 +43,8 @@ public final class PlayerSuitRenderer {
     public void renderSuitFor(AbstractClientPlayer player, PoseStack poseStack, MultiBufferSource buffer,
                               int packedLight, float partialTick) {
         SuitGait gait = SuitGait.get(player);
-        var model = SuitAssets.model(ClientSuitState.link(player).series());
+        var link = ClientSuitState.link(player);
+        var model = SuitAssets.model(link.series());
         var layer = new PilotMotion(player, gait, partialTick);
         double time = gait.time(player, partialTick);
         double oldTime = gait.outgoingTime(partialTick);
@@ -62,9 +63,9 @@ public final class PlayerSuitRenderer {
                     partialTick, player.yBodyRotO, player.yBodyRot)));
         }
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(
-                SuitAssets.texture(ClientSuitState.link(player).series())));
+                SuitAssets.texture(link.series())));
         SuitMeshRenderer.render(poseStack, consumer, model, gait.clip(), time, gait.outgoing(), oldTime,
-                blend, packedLight, MODEL_SCALE, ClientSuitState.link(player).energy() > 0, layer);
+                blend, packedLight, MODEL_SCALE, link.coreInstalled(), link.energy() == 0, layer);
         // Emit items after all armor vertices: item rendering can flush the current buffer.
         for (var arm : HumanoidArm.values()) {
             boolean left = arm == HumanoidArm.LEFT;
@@ -77,7 +78,7 @@ public final class PlayerSuitRenderer {
             // Hand centres measured from the two Blockbench rigs, in model pixels.
             boolean wide = Math.abs(forearm.pivot()[0]) > 10;
             poseStack.translate((left ? -1 : 1) * (wide ? 11.7 : 9.8) / 16,
-                    (wide ? 13.5 : 14.1) / 16, (wide ? -3.7 : -2.65) / 16);
+                    (wide ? 13.5 : 14.1) * com.netpass.powerarmor.suit.ModelStyle.bodyScale() / 16, (wide ? -3.7 : -2.65) / 16);
             // A torch's generated mesh is only ten pixels tall. Keep its tip outside the gauntlet.
             if (stack.getItem() instanceof net.minecraft.world.item.BlockItem block
                     && block.getBlock() instanceof net.minecraft.world.level.block.TorchBlock) {

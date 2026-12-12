@@ -13,6 +13,8 @@ public final class PowerArmorConfig {
     // Общие
     // ---------------------------------------------------------------
     public static final ModConfigSpec.BooleanValue ENABLED;
+    public static final ModConfigSpec.ConfigValue<String> MODEL_TYPE;
+    static volatile net.neoforged.fml.config.ModConfig common;
     public static final ModConfigSpec.IntValue MAX_BATTERY;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_SECOND_IDLE;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_SECOND_MOVING;
@@ -102,6 +104,10 @@ public final class PowerArmorConfig {
         ENABLED = b
                 .comment("Включить силовую броню, её бонусы и расход энергии.")
                 .define("enabled", true);
+        MODEL_TYPE = b.comment("Вариант всех пяти моделей. tall — полые корпуса выше на полблока, classic — исходные.",
+                        "Выбор сервера действует для всех игроков. После сохранения используйте /powerarmor reload.",
+                        "Перед переходом на tall освободите над бронёй ещё полблока.")
+                .define("model_type", "tall", value -> "classic".equals(value) || "tall".equals(value));
         MODEL_PROFILES = b.comment("Использовать отдельные характеристики каждой серии. При false действуют общие значения версии 1.6.")
                 .define("model_profiles", true);
         MAX_BATTERY = b
@@ -249,7 +255,9 @@ public final class PowerArmorConfig {
 
     /** Only append the 1.8 defaults to an unchanged 1.7 list. Never re-add intentionally removed rules. */
     public static void onLoad(net.neoforged.fml.event.config.ModConfigEvent.Loading event) {
-        if (event.getConfig().getSpec() != SPEC || RULES_VERSION.get() >= 2) return;
+        if (event.getConfig().getSpec() != SPEC) return;
+        common = event.getConfig();
+        if (RULES_VERSION.get() >= 2) return;
         var defaults = LOOT_RULES.getDefault();
         if (LOOT_RULES.get().equals(defaults.subList(0, 5))) LOOT_RULES.set(defaults);
         RULES_VERSION.set(2);

@@ -15,33 +15,28 @@ public final class SuitMeshRenderer {
     }
 
     public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
-                              BedrockAnimation animation, double time, int light, float scale, boolean coreVisible) {
-        render(pose, vertices, model, animation, time, null, 0, 1, light, scale, coreVisible);
-    }
-
-    public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
                               BedrockAnimation animation, double time, BedrockAnimation outgoing, double outgoingTime,
-                              float mix, int light, float scale, boolean coreVisible) {
-        render(pose, vertices, model, animation, time, outgoing, outgoingTime, mix, light, scale, coreVisible, null);
-    }
-
-    public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
-                              BedrockAnimation animation, double time, BedrockAnimation outgoing, double outgoingTime,
-                              float mix, int light, float scale, boolean coreVisible, Layer layer) {
+                              float mix, int light, float scale, boolean coreVisible, boolean spent, Layer layer) {
         for (var bone : model.bones()) {
             if (!coreVisible && bone.name().equals("core")) continue;
             pose.pushPose();
             animate(pose, model, bone, animation, time, outgoing, outgoingTime, mix, scale, layer);
-            drawBone(pose, vertices, bone, light, scale);
+            int tint = spent && bone.name().equals("core") ? 0xFF985F54 : -1;
+            drawBone(pose, vertices, bone, light, scale, tint);
             pose.popPose();
         }
     }
 
     public static void drawBone(PoseStack pose, VertexConsumer vertices, BedrockModel.Bone bone, int light, float scale) {
+        drawBone(pose, vertices, bone, light, scale, -1);
+    }
+
+    private static void drawBone(PoseStack pose, VertexConsumer vertices, BedrockModel.Bone bone,
+                                 int light, float scale, int tint) {
         for (var cube : bone.cubes()) {
             pose.pushPose();
             rotateAt(pose, cube.pivot(), cube.rotation(), scale);
-            cube.mesh().compile(pose.last(), vertices, light, OverlayTexture.NO_OVERLAY, -1);
+            cube.mesh().compile(pose.last(), vertices, light, OverlayTexture.NO_OVERLAY, tint);
             pose.popPose();
         }
     }

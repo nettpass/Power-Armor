@@ -11,11 +11,18 @@ public interface SuitBody {
     EntityDimensions CROUCH = EntityDimensions.scalable(WIDTH, 1.97F).withEyeHeight(1.66F);
     EntityDimensions PRONE = EntityDimensions.scalable(WIDTH, 1.22F).withEyeHeight(.76F);
 
+    EntityDimensions TALL = EntityDimensions.scalable(WIDTH, HEIGHT + .5F).withEyeHeight(EYES + .5F);
+    EntityDimensions TALL_CROUCH = EntityDimensions.scalable(WIDTH, 2.35F).withEyeHeight(2.04F);
+
+    static EntityDimensions standing() {
+        return ModelStyle.tall() ? TALL : STANDING;
+    }
+
     static EntityDimensions dimensions(Pose pose) {
         return switch (pose) {
-            case CROUCHING -> CROUCH;
+            case CROUCHING -> ModelStyle.tall() ? TALL_CROUCH : CROUCH;
             case SWIMMING, FALL_FLYING, SPIN_ATTACK -> PRONE;
-            default -> STANDING;
+            default -> standing();
         };
     }
 

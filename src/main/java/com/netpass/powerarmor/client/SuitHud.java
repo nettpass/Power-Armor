@@ -40,18 +40,28 @@ public final class SuitHud {
             boolean hasCore = player.getMainHandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem
                     || player.getOffhandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem;
             String key = null;
-            if (!suit.isOpen() && !suit.hatchMoving() && suit.aimingAtSocket(player)) {
-                if (suit.readyToLock()) key = "hud.powerarmor.lock";
-                else if (!suit.servicing() && hasCore) key = "hud.powerarmor.insert";
-            }
-            if (!suit.servicing() && !suit.hatchMoving() && player.getMainHandItem().isEmpty() && !hasCore) {
-                key = suit.isOpen() ? (player.isShiftKeyDown() ? "hud.powerarmor.close" : "hud.powerarmor.board")
-                        : "hud.powerarmor.open";
+            boolean free = player.getMainHandItem().isEmpty();
+            boolean socket = !suit.isOpen() && !suit.hatchMoving() && suit.aimingAtSocket(player);
+            if (suit.removing()) key = "hud.powerarmor.removing";
+            else if (suit.readyToLock() && socket) key = "hud.powerarmor.lock";
+            else if (!suit.servicing() && !suit.hatchMoving()) {
+                if (suit.depleted()) {
+                    if (!free) key = "hud.powerarmor.free_hand";
+                    else if (suit.isOpen()) key = "hud.powerarmor.close_for_extraction";
+                    else key = socket || player.isShiftKeyDown() ? "hud.powerarmor.extract" : "hud.powerarmor.extract_rear";
+                } else if (socket && hasCore && !(free && player.isShiftKeyDown())) {
+                    key = "hud.powerarmor.insert";
+                } else if (socket && !suit.coreInstalled()) {
+                    key = "message.powerarmor.empty_socket";
+                } else if (free && !hasCore && (suit.isOpen() || !player.isShiftKeyDown())) {
+                    key = suit.isOpen() ? (player.isShiftKeyDown() ? "hud.powerarmor.close" : "hud.powerarmor.board")
+                            : "hud.powerarmor.open";
+                }
             }
             if (key != null) {
                 var prompt = net.minecraft.network.chat.Component.translatable(
                         key,
-                        minecraft.options.keyUse.getTranslatedKeyMessage());
+                        minecraft.options.keyUse.getTranslatedKeyMessage(), minecraft.options.keyShift.getTranslatedKeyMessage());
                 var gui = event.getGuiGraphics();
                 gui.drawCenteredString(minecraft.font, prompt, gui.guiWidth() / 2, gui.guiHeight() / 2 + 17, 0xFFE8B0);
             }
@@ -75,7 +85,7 @@ public final class SuitHud {
         // При низком заряде шкала мигает: предупреждение видно без звука.
         boolean blink = settings.lowPowerWarning() && low && (System.currentTimeMillis() / 400L) % 2 == 0;
 
-        int filled = Math.round(BAR_WIDTH * fraction);
+        int filled = link.energy() > 0 ? Math.max(1, Math.round(BAR_WIDTH * fraction)) : 0;
         int border = 0xFF101210;
         int back = 0xC020221C;
         int color = blink ? 0xFFFF3A2A : (low ? 0xFFFF8A2A : 0xFFB9FF8A);
@@ -88,7 +98,9 @@ public final class SuitHud {
             int segment = x + BAR_WIDTH * i / 8;
             graphics.fill(segment, y, segment + 1, y + BAR_HEIGHT, 0x60000000);
         }
-        graphics.drawString(minecraft.font, "\u26A1 " + Math.round(fraction * 100.0F) + "%",
+        String label = link.coreInstalled() ? "⚡ " + com.netpass.powerarmor.suit.SuitState.chargePercent(fraction) + "%"
+                : net.minecraft.network.chat.Component.translatable("hud.powerarmor.no_core").getString();
+        graphics.drawString(minecraft.font, label,
                 x, y - 10, low ? 0xFFFF6A4A : 0xFFD8F0C0, true);
     }
 }

@@ -14,9 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerBodyMixin implements SuitBody {
     @Unique private boolean powerarmor$driving;
 
+    @Unique private boolean powerarmor$tall;
+
     @Override
     public void powerarmor$setDriving(boolean active) {
-        if (powerarmor$driving == active) return;
+        boolean tall = active && com.netpass.powerarmor.suit.ModelStyle.tall();
+        if (powerarmor$driving == active && powerarmor$tall == tall) return;
+        powerarmor$tall = tall;
         powerarmor$driving = active;
         ((Player)(Object)this).refreshDimensions();
     }

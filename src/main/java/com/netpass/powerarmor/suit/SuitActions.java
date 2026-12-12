@@ -190,7 +190,7 @@ public final class SuitActions {
             return false;
         }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
-                PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.series()));
+                PlayerSuitLink.of(suit, settings.maxBattery()));
         suit.startBoarding(player, true);
         suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS, 1F, .85F);
         return true;
@@ -266,7 +266,7 @@ public final class SuitActions {
         if (suit.transitioning()) return false;
         suit.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
         if (!suit.rearClear(player) || !player.level().noCollision(player,
-                SuitBody.STANDING.makeBoundingBox(player.position()).deflate(1.0E-6))) {
+                SuitBody.standing().makeBoundingBox(player.position()).deflate(1.0E-6))) {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
             return false;
         }
@@ -317,6 +317,10 @@ public final class SuitActions {
         }
         if (suit.servicing()) {
             player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
+            return false;
+        }
+        if (suit.depleted()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.extract_first"), true);
             return false;
         }
         ArmorSettings settings = ArmorSettings.forModel(suit.series());

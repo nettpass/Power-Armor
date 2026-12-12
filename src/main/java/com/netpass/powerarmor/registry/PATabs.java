@@ -23,6 +23,7 @@ public final class PATabs {
                         for (var series : SuitSeries.values()) output.accept(PAItems.frame(series));
                         output.accept(PAItems.POWER_CELL.get());
                         output.accept(PAItems.FUSION_CORE.get());
+                        output.accept(PAItems.DEPLETED_CORE.get());
                         output.accept(PAItems.SERVO_REPAIR_KIT.get());
                         output.accept(PAItems.STAND.get());
                     })

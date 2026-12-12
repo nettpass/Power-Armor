@@ -66,5 +66,16 @@
   "entity.powerarmor.t51b": "T-51b",
   "item.powerarmor.x01_frame": "Каркас X-01",
   "entity.powerarmor.x01": "X-01",
-  "entity.powerarmor.power_armor": "T-60"
+  "entity.powerarmor.power_armor": "T-60",
+  "item.powerarmor.depleted_core": "Разряженный блок питания",
+  "message.powerarmor.extract_first": "Сначала извлеките разряженный блок пустой рукой",
+  "message.powerarmor.spent_cell": "Разряженный блок не даёт энергии",
+  "hud.powerarmor.extract": "%s · Извлечь разряженный блок",
+  "hud.powerarmor.free_hand": "Освободите основную руку для извлечения блока",
+  "hud.powerarmor.removing": "Извлечение блока…",
+  "hud.powerarmor.close_for_extraction": "%2$s + %1$s · Закрыть спину для извлечения",
+  "hud.powerarmor.extract_rear": "%2$s + %1$s · Извлечь разряженный блок",
+  "hud.powerarmor.no_core": "Нет батареи",
+  "message.powerarmor.empty_socket": "Гнездо пустое · Установите батарею",
+  "message.powerarmor.still_charged": "В блоке ещё есть заряд. Извлечь можно только разряженный блок"
 }

@@ -80,7 +80,9 @@ final class SuitGait {
         if ((pose == 1 || pose == 2) && player.onGround()) {
             double facing = delta.dot(Vec3.directionFromRotation(0, player.yBodyRot));
             double travel = facing < -0.45 * distance ? -distance : distance;
-            phase += travel / (pose == 2 ? 3.15 : 2.45 - .87 * crouch);
+            double stride = (pose == 2 ? 3.15 : 2.45 - .87 * crouch)
+                    * com.netpass.powerarmor.suit.ModelStyle.bodyScale();
+            phase += travel / stride;
             if (Math.floor(phase * 2) != Math.floor(previousPhase * 2) && !player.isSilent()) {
                 player.level().playLocalSound(player.getX(), player.getY(), player.getZ(), PASounds.STEP.get(),
                         SoundSource.PLAYERS, pose == 2 ? 0.83F : 0.62F, 0.82F + Math.floorMod((long)Math.floor(phase * 2), 2)*0.07F, false);
