@@ -35,7 +35,7 @@ public final class SuitPowerTick {
      * @param suit   сущность костюма
      */
     public static void tick(ServerPlayer player, PowerArmorEntity suit) {
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         if (!settings.enabled() || suit.getSuitState().energy() <= 0) {
             return;
         }
@@ -65,7 +65,7 @@ public final class SuitPowerTick {
 
     /** Списание за прыжок. */
     public static void onJump(ServerPlayer player, PowerArmorEntity suit) {
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         if (!settings.enabled()) {
             return;
         }
@@ -80,7 +80,7 @@ public final class SuitPowerTick {
     }
 
     private static void onDepleted(ServerPlayer player, PowerArmorEntity suit) {
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         SuitAttributes.apply(player, settings, suit.getSuitState(), true);
         player.displayClientMessage(
                 net.minecraft.network.chat.Component.translatable("message.powerarmor.depleted")

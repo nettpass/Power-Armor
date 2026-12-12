@@ -28,7 +28,7 @@ import org.slf4j.Logger;
  *   <li>костюм питается силовыми батареями: без заряда интерфейс гаснет, а
  *       игрок не может двигаться быстрее пешком;</li>
  *   <li>параметры — защита, скорость, радиационная защита — задаются в
- *       {@code config/powerarmor/powerarmor.toml};</li>
+ *       {@code config/powerarmor-common.toml};</li>
  *   <li>радиация берётся из Fallout Zone: если он установлен, броня режет
  *       облучение, если нет — мод работает без этой части.</li>
  * </ul>
@@ -56,6 +56,7 @@ public class PowerArmor {
         PATabs.TABS.register(modBus);
         PAMenus.MENUS.register(modBus);
 
+        modBus.addListener(PowerArmorConfig::onLoad);
         container.registerConfig(ModConfig.Type.COMMON, PowerArmorConfig.SPEC);
     }
 

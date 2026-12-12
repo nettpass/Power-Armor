@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.config;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -64,22 +65,27 @@ public final class PowerArmorConfig {
 
     public static final ModConfigSpec.BooleanValue MODEL_PROFILES, RESTRICT_ARMOR, DISCOVERY;
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> UNDER_ARMOR, LOOT_RULES;
-    public static final Profile T45, T60;
+    private static final ModConfigSpec.IntValue RULES_VERSION;
+    private static final java.util.EnumMap<SuitSeries, Profile> PROFILES = new java.util.EnumMap<>(SuitSeries.class);
+
+    public static Profile profile(SuitSeries series) {
+        return PROFILES.get(series);
+    }
 
     public static final class Profile {
         final ModConfigSpec.IntValue battery, durability;
         final ModConfigSpec.DoubleValue reduction, knockback, speed, shield, passive;
         public final ModConfigSpec.DoubleValue minCharge, maxCharge, minCondition, maxCondition;
 
-        Profile(ModConfigSpec.Builder b, boolean t45) {
-            b.comment(t45 ? "Характеристики T-45." : "Характеристики T-60.").push(t45 ? "t45" : "t60");
-            battery = b.comment("Максимальный запас энергии.").defineInRange("max_battery", t45 ? 600 : 1000, 20, 100_000);
-            durability = b.comment("Максимальная прочность костюма.").defineInRange("max_durability", t45 ? 1500 : 2500, 1, 1_000_000);
-            reduction = b.comment("Доля поглощаемого обычного урона.").defineInRange("damage_reduction", t45 ? 0.45 : 0.65, 0.0, 0.95);
-            knockback = b.comment("Сопротивление отбрасыванию.").defineInRange("knockback_resistance", t45 ? 0.85 : 1.0, 0.0, 1.0);
-            speed = b.comment("Множитель скорости движения с питанием.").defineInRange("speed_multiplier", t45 ? 1.0 : 1.1, 0.2, 4.0);
-            shield = b.comment("Доля поглощаемой радиации с питанием.").defineInRange("shield", t45 ? 0.85 : 0.98, 0.0, 1.0);
-            passive = b.comment("Доля поглощаемой радиации при разряде.").defineInRange("unpowered_shield", t45 ? 0.4 : 0.65, 0.0, 1.0);
+        Profile(ModConfigSpec.Builder b, SuitSeries series) {
+            b.comment("Характеристики модели " + series.title + ".").push(series.id);
+            battery = b.comment("Максимальный запас энергии.").defineInRange("max_battery", series.battery, 20, 100_000);
+            durability = b.comment("Максимальная прочность костюма.").defineInRange("max_durability", series.durability, 1, 1_000_000);
+            reduction = b.comment("Доля поглощаемого обычного урона.").defineInRange("damage_reduction", series.reduction, 0.0, 0.95);
+            knockback = b.comment("Сопротивление отбрасыванию.").defineInRange("knockback_resistance", series.knockback, 0.0, 1.0);
+            speed = b.comment("Множитель скорости движения с питанием.").defineInRange("speed_multiplier", series.speed, 0.2, 4.0);
+            shield = b.comment("Доля поглощаемой радиации с питанием.").defineInRange("shield", series.shield, 0.0, 1.0);
+            passive = b.comment("Доля поглощаемой радиации при разряде.").defineInRange("unpowered_shield", series.passive, 0.0, 1.0);
             b.comment("Заряд и прочность найденной брони в долях от максимума. На крафт эти значения не влияют.").push("found");
             minCharge = b.comment("Минимальная доля заряда.").defineInRange("min_charge", 0.0, 0.0, 1.0);
             maxCharge = b.comment("Максимальная доля заряда.").defineInRange("max_charge", 0.35, 0.0, 1.0);
@@ -96,7 +102,7 @@ public final class PowerArmorConfig {
         ENABLED = b
                 .comment("Включить силовую броню, её бонусы и расход энергии.")
                 .define("enabled", true);
-        MODEL_PROFILES = b.comment("Использовать отдельные характеристики [t45] и [t60]. При false действуют общие значения версии 1.6.")
+        MODEL_PROFILES = b.comment("Использовать отдельные характеристики каждой серии. При false действуют общие значения версии 1.6.")
                 .define("model_profiles", true);
         MAX_BATTERY = b
                 .comment("Общая ёмкость аккумулятора при model_profiles = false.")
@@ -211,8 +217,7 @@ public final class PowerArmorConfig {
                 .define("show_arms_in_first_person", true);
         b.pop();
 
-        T45 = new Profile(b, true);
-        T60 = new Profile(b, false);
+        for (var series : SuitSeries.values()) PROFILES.put(series, new Profile(b, series));
         b.comment("Экипировка под силовой бронёй.").push("boarding");
         RESTRICT_ARMOR = b.comment("Проверять шлем, нагрудник, поножи и ботинки при посадке и во время управления.")
                 .define("restrict_armor", true);
@@ -222,7 +227,10 @@ public final class PowerArmorConfig {
         b.pop();
         b.comment("Находки в данжах. Одна проверка на контейнер. Шансы подходящих правил складываются по порядку до 100%.").push("discovery");
         DISCOVERY = b.comment("Включить новые находки. Выключение сохраняет уже найденную броню.").define("enabled", true);
+        RULES_VERSION = b.comment("Версия набора стандартных правил. Обновляется автоматически один раз.")
+                .defineInRange("rules_version", 1, 1, Integer.MAX_VALUE);
         LOOT_RULES = b.comment("Таблица добычи | модель | шанс от 0 до 1 | режим | точный ID структуры (необязательно).",
+                        "Серии — raider, t45, t51b, t60, x01.",
                         "frame — каркас среди добычи, включая вагонетки. parked — открытая броня у сундука при наличии места.",
                         "mixed — случайный выбор из двух вариантов. Если места мало, выдаётся каркас.")
                 .defineListAllowEmpty("rules", java.util.List.of(
@@ -230,10 +238,22 @@ public final class PowerArmorConfig {
                         "minecraft:chests/abandoned_mineshaft | t45 | 0.04 | frame",
                         "minecraft:chests/stronghold_corridor | t45 | 0.12 | mixed | minecraft:stronghold",
                         "minecraft:chests/ancient_city | t60 | 0.04 | mixed | minecraft:ancient_city",
-                        "minecraft:chests/bastion_treasure | t60 | 0.12 | mixed | minecraft:bastion_remnant"),
+                        "minecraft:chests/bastion_treasure | t60 | 0.12 | mixed | minecraft:bastion_remnant",
+                        "minecraft:chests/pillager_outpost | raider | 0.18 | mixed | minecraft:pillager_outpost",
+                        "minecraft:chests/woodland_mansion | t51b | 0.10 | mixed | minecraft:mansion",
+                        "minecraft:chests/end_city_treasure | x01 | 0.06 | mixed | minecraft:end_city"),
                         () -> "minecraft:chests/simple_dungeon | t45 | 0.08 | mixed", v -> v instanceof String);
         b.pop();
         SPEC = b.build();
+    }
+
+    /** Only append the 1.8 defaults to an unchanged 1.7 list. Never re-add intentionally removed rules. */
+    public static void onLoad(net.neoforged.fml.event.config.ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() != SPEC || RULES_VERSION.get() >= 2) return;
+        var defaults = LOOT_RULES.getDefault();
+        if (LOOT_RULES.get().equals(defaults.subList(0, 5))) LOOT_RULES.set(defaults);
+        RULES_VERSION.set(2);
+        SPEC.save();
     }
 
     // NeoForge adds these two comments inside defineInRange, after the mod's own description.

@@ -60,10 +60,12 @@ public class PowerCellItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
                                 TooltipFlag flag) {
         ArmorSettings settings = ArmorSettings.get();
-        int capacity = settings.maxBattery();
-        int amount = energyFor(settings, capacity);
-        tooltip.add(Component.translatable("tooltip.powerarmor.cell", Math.round(100.0F * amount / capacity))
-                .withStyle(ChatFormatting.GRAY));
+        int fixed = refillAmount > 0 ? refillAmount : (refillFraction == 0 ? settings.cellRefillAmount() : 0);
+        double fraction = refillFraction > 0 ? refillFraction : settings.cellRefillFraction();
+        var charge = fixed > 0
+                ? Component.translatable("tooltip.powerarmor.cell_fixed", fixed)
+                : Component.translatable("tooltip.powerarmor.cell", Math.round(100 * fraction));
+        tooltip.add(charge.withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.powerarmor.cell_hint").withStyle(ChatFormatting.DARK_GRAY));
         if (this == PAItems.FUSION_CORE.get()) {
             tooltip.add(Component.translatable("tooltip.powerarmor.fusion_core").withStyle(ChatFormatting.GOLD));

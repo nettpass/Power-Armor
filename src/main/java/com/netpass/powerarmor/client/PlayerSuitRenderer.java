@@ -48,8 +48,8 @@ public final class PlayerSuitRenderer {
         // Ванильный рендер игрока уже повернул стек по yaw тела, поэтому
         // здесь только разворот модели на 180 градусов.
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - net.minecraft.util.Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot)));
-        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(SuitAssets.texture(ClientSuitState.link(player).t45())));
-        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(ClientSuitState.link(player).t45()), gait.clip(), gait.time(player, partialTick),
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(SuitAssets.texture(ClientSuitState.link(player).series())));
+        SuitMeshRenderer.render(poseStack, consumer, SuitAssets.model(ClientSuitState.link(player).series()), gait.clip(), gait.time(player, partialTick),
                 gait.outgoing(), gait.outgoingTime(partialTick), gait.mix(player, partialTick), packedLight, MODEL_SCALE, ClientSuitState.link(player).energy() > 0);
         poseStack.popPose();
     }

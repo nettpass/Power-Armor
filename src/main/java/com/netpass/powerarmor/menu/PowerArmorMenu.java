@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.menu;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import com.netpass.powerarmor.registry.PAItems;
 import com.netpass.powerarmor.registry.PAMenus;
@@ -130,7 +131,7 @@ public class PowerArmorMenu extends AbstractContainerMenu {
     /** {@return снимок состояния костюма для интерфейса} */
     public int capacity(Player player) {
         var suit = resolveSuit(player.level());
-        return com.netpass.powerarmor.config.ArmorSettings.forModel(suit != null && suit.isT45()).maxBattery();
+        return com.netpass.powerarmor.config.ArmorSettings.forModel(suit != null ? suit.series() : SuitSeries.T60).maxBattery();
     }
 
     public SuitState state(Player player) {

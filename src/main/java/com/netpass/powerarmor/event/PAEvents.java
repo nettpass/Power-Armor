@@ -69,14 +69,14 @@ public final class PAEvents {
         }
         if (suit.equipmentBlocked()) {
             suit.setEquipmentBlocked(false);
-            SuitAttributes.apply(player, com.netpass.powerarmor.config.ArmorSettings.forModel(suit.isT45()),
+            SuitAttributes.apply(player, com.netpass.powerarmor.config.ArmorSettings.forModel(suit.series()),
                     suit.getSuitState(), true);
         }
         SuitPowerTick.tick(player, suit);
-        var settings = com.netpass.powerarmor.config.ArmorSettings.forModel(suit.isT45());
+        var settings = com.netpass.powerarmor.config.ArmorSettings.forModel(suit.series());
         SuitAttributes.updateSprint(player, settings, suit.isPowered());
         if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
-            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
+            player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.series()));
         }
     }
 

@@ -168,7 +168,7 @@ public final class SuitActions {
                     .withStyle(ChatFormatting.GRAY), true);
             return false;
         }
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         if (!settings.enabled() || suit.getSuitState().durability() <= 0) return false;
         if (!suit.atRearSocket(player)) {
             player.displayClientMessage(Component.translatable("message.powerarmor.board_from_rear"), true);
@@ -190,7 +190,7 @@ public final class SuitActions {
             return false;
         }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
-                PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
+                PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.series()));
         suit.startBoarding(player, true);
         suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS, 1F, .85F);
         return true;
@@ -280,7 +280,7 @@ public final class SuitActions {
         Vec3 feet = entered ? suit.position() : suit.boardingFeet(0);
         pilot.connection.teleport(feet.x, feet.y, feet.z, suit.getYRot(), 0);
         if (entered) {
-            SuitAttributes.apply(pilot, ArmorSettings.forModel(suit.isT45()), suit.getSuitState(), true);
+            SuitAttributes.apply(pilot, ArmorSettings.forModel(suit.series()), suit.getSuitState(), true);
         } else {
             release(pilot, suit);
         }
@@ -315,7 +315,7 @@ public final class SuitActions {
             player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
             return false;
         }
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         int capacity = settings.maxBattery();
         SuitState before = suit.getSuitState();
         SuitState after = powerCell.apply(before, settings, capacity);

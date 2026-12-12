@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.client;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.client.render.PowerArmorRenderer;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
@@ -32,8 +33,7 @@ public final class PAClientSetup {
     /** Регистрирует рендерер сущности. */
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(PAEntities.T45.get(), PowerArmorRenderer::new);
-        event.registerEntityRenderer(PAEntities.POWER_ARMOR.get(), PowerArmorRenderer::new);
+        for (var series : SuitSeries.values()) event.registerEntityRenderer(PAEntities.suit(series), PowerArmorRenderer::new);
     }
 
     /** Сбрасывает кэш ассетов при перезагрузке ресурсов. */

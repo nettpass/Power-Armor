@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.discovery;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.config.PowerArmorConfig;
@@ -19,7 +20,7 @@ import java.util.*;
 
 final class DiscoveryRules {
     enum Mode { FRAME, PARKED, MIXED }
-    private record Rule(boolean t45, double chance, Mode mode, ResourceKey<Structure> structure) {}
+    private record Rule(SuitSeries series, double chance, Mode mode, ResourceKey<Structure> structure) {}
     record Find(ItemStack frame, Mode mode, boolean tryPark) {}
 
     private static List<? extends String> previous;
@@ -32,17 +33,13 @@ final class DiscoveryRules {
                 String[] parts = line.toLowerCase(Locale.ROOT).split("[|]", -1);
                 if (parts.length < 4 || parts.length > 5) throw new IllegalArgumentException();
                 ResourceLocation table = ResourceLocation.parse(parts[0].trim());
-                boolean t45 = switch (parts[1].trim()) {
-                    case "t45" -> true;
-                    case "t60" -> false;
-                    default -> throw new IllegalArgumentException();
-                };
+                SuitSeries series = SuitSeries.parse(parts[1].trim());
                 double chance = Double.parseDouble(parts[2].trim());
                 if (!(chance >= 0 && chance <= 1)) throw new IllegalArgumentException();
                 Mode mode = Mode.valueOf(parts[3].trim().toUpperCase(Locale.ROOT));
                 var structure = parts.length == 5 ? ResourceKey.create(Registries.STRUCTURE,
                         ResourceLocation.parse(parts[4].trim())) : null;
-                rules.computeIfAbsent(table, k -> new ArrayList<>()).add(new Rule(t45, chance, mode, structure));
+                rules.computeIfAbsent(table, k -> new ArrayList<>()).add(new Rule(series, chance, mode, structure));
             } catch (RuntimeException e) {
                 PowerArmor.LOGGER.warn("Ignoring invalid discovery rule [{}]", line);
             }
@@ -70,11 +67,11 @@ final class DiscoveryRules {
             roll -= rule.chance;
             if (roll >= 0) continue;
             boolean park = rule.mode == Mode.PARKED || (rule.mode == Mode.MIXED && random.nextBoolean());
-            var cfg = ArmorSettings.forModel(rule.t45);
-            var ranges = rule.t45 ? PowerArmorConfig.T45 : PowerArmorConfig.T60;
+            var cfg = ArmorSettings.forModel(rule.series);
+            var ranges = PowerArmorConfig.profile(rule.series);
             int energy = sample(random, cfg.maxBattery(), ranges.minCharge.get(), ranges.maxCharge.get());
             int durability = sample(random, cfg.maxDurability(), ranges.minCondition.get(), ranges.maxCondition.get());
-            ItemStack frame = new ItemStack(rule.t45 ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get());
+            ItemStack frame = new ItemStack(PAItems.frame(rule.series));
             frame.set(PADataComponents.SUIT_STATE, new SuitState(energy, Math.max(1, durability), cfg.maxDurability()));
             return new Find(frame, rule.mode, park);
         }

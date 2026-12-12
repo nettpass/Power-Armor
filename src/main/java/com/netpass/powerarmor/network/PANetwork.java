@@ -22,7 +22,7 @@ public final class PANetwork {
     /** Регистрирует пакеты. */
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToServer(SuitActionPayload.TYPE, SuitActionPayload.STREAM_CODEC,
+        event.registrar("3").playToServer(SuitActionPayload.TYPE, SuitActionPayload.STREAM_CODEC,
                 PANetwork::handleOnServer);
     }
 

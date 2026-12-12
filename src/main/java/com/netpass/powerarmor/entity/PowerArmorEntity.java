@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.entity;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.suit.BoardingMotion;
 import com.netpass.powerarmor.suit.SuitActions;
@@ -143,8 +144,11 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         return entityData.get(PILOT) == player.getId();
     }
 
-    public PowerArmorEntity(EntityType<?> type, Level level) {
+    private final SuitSeries series;
+
+    public PowerArmorEntity(EntityType<?> type, Level level, SuitSeries series) {
         super(type, level);
+        this.series = series;
         this.blocksBuilding = true;
     }
 
@@ -220,8 +224,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         equipmentBlocked = blocked;
     }
 
-    public boolean isT45() {
-        return getType() == com.netpass.powerarmor.registry.PAEntities.T45.get();
+    public SuitSeries series() {
+        return series;
     }
 
     public boolean aimingAtSocket(Player player) {
@@ -285,7 +289,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                     SoundSource.BLOCKS, 0.8F, 0.78F);
         }
         if (remaining > 0) return;
-        var settings = ArmorSettings.forModel(isT45());
+        var settings = ArmorSettings.forModel(series);
         var item = pendingFusionCore ? PAItems.FUSION_CORE.get() : PAItems.POWER_CELL.get();
         setSuitState(item.apply(getSuitState(), settings, settings.maxBattery()));
         entityData.set(SERVICE_END, -1L);
@@ -505,7 +509,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     protected void readAdditionalSaveData(CompoundTag tag) {
         setSuitState(new SuitState(tag.getInt("Energy"),
                 tag.contains("Durability") ? tag.getInt("Durability") : 1000,
-                tag.contains("MaxDurability") ? tag.getInt("MaxDurability") : 1000).fit(ArmorSettings.forModel(isT45())));
+                tag.contains("MaxDurability") ? tag.getInt("MaxDurability") : 1000).fit(ArmorSettings.forModel(series)));
         setOpen(tag.getBoolean("Open"));
         entityData.set(SERVICE_END, tag.contains("ServiceEnd") ? tag.getLong("ServiceEnd") : -1L);
         pendingFusionCore = tag.getBoolean("FusionCorePending");
@@ -515,7 +519,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     @Override
     public ItemStack getPickResult() {
-        return new ItemStack(isT45() ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get());
+        return new ItemStack(PAItems.frame(series));
     }
 
     /** Костюм не должен исчезать при перезагрузке чанка. */

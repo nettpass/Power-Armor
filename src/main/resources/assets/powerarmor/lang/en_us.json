@@ -11,6 +11,7 @@
   "key.powerarmor.open_suit": "Power Armor Storage",
   "container.powerarmor.suit": "Power Armor",
   "tooltip.powerarmor.battery": "Battery: %s%%",
+  "tooltip.powerarmor.cell_fixed": "Restores up to %s units of charge",
   "tooltip.powerarmor.cell": "Restores %s%% of the suit battery",
   "tooltip.powerarmor.cell_hint": "Install in the rear socket of an unoccupied suit",
   "tooltip.powerarmor.fusion_core": "Fully charges the suit",
@@ -44,7 +45,7 @@
   "subtitles.powerarmor.low_power": "Low battery warning",
   "death.attack.powerarmor.radiation": "%1$s succumbed to radiation",
   "advancement.powerarmor.root.title": "Power armor",
-  "advancement.powerarmor.root.description": "Assemble a T-60 frame",
+  "advancement.powerarmor.root.description": "Obtain any power armor frame",
   "message.powerarmor.rear_socket": "Exit the suit and aim at the round socket on its back",
   "message.powerarmor.servicing": "Core interlock is cycling",
   "message.powerarmor.inserting": "Inserting core…",
@@ -58,5 +59,12 @@
   "message.powerarmor.close_for_core": "Close the hatch first: sneak and use an empty hand from behind",
   "hud.powerarmor.open": "%s · Open armor",
   "hud.powerarmor.board": "%s · Climb in",
-  "hud.powerarmor.close": "%s · Close armor"
+  "hud.powerarmor.close": "%s · Close armor",
+  "item.powerarmor.raider_frame": "Raider power armor frame",
+  "entity.powerarmor.raider": "Raider",
+  "item.powerarmor.t51b_frame": "T-51b power armor frame",
+  "entity.powerarmor.t51b": "T-51b",
+  "item.powerarmor.x01_frame": "X-01 power armor frame",
+  "entity.powerarmor.x01": "X-01",
+  "entity.powerarmor.power_armor": "T-60"
 }

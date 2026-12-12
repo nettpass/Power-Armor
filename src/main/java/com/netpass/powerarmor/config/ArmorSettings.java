@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.config;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -68,20 +69,20 @@ public record ArmorSettings(
      * каждый раз, поэтому перезагрузка конфига подхватывается без событий.
      */
     public static ArmorSettings get() {
-        return forModel(false);
+        return forModel(SuitSeries.T60);
     }
 
     public static ArmorSettings forFrame(net.minecraft.world.item.ItemStack stack) {
-        return forModel(stack.is(com.netpass.powerarmor.registry.PAItems.T45_FRAME.get()));
+        return forModel(((com.netpass.powerarmor.item.PowerArmorFrameItem) stack.getItem()).series());
     }
 
-    public static ArmorSettings forModel(boolean t45) {
+    public static ArmorSettings forModel(SuitSeries series) {
         ModConfigSpec spec = PowerArmorConfig.SPEC;
         if (spec == null || !spec.isLoaded()) {
             return cached != null ? cached : DEFAULT;
         }
         PowerArmorConfig.Profile model = PowerArmorConfig.MODEL_PROFILES.get()
-                ? (t45 ? PowerArmorConfig.T45 : PowerArmorConfig.T60) : null;
+                ? PowerArmorConfig.profile(series) : null;
         return new ArmorSettings(
                 PowerArmorConfig.ENABLED.get(),
                 model != null ? model.battery.get() : PowerArmorConfig.MAX_BATTERY.get(),

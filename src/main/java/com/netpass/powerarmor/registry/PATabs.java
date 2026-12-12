@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.registry;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -17,10 +18,9 @@ public final class PATabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN = TABS.register("main",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.powerarmor"))
-                    .icon(() -> new ItemStack(PAItems.POWER_ARMOR_FRAME.get()))
+                    .icon(() -> new ItemStack(PAItems.frame(SuitSeries.T60)))
                     .displayItems((parameters, output) -> {
-                        output.accept(PAItems.T45_FRAME.get());
-                        output.accept(PAItems.POWER_ARMOR_FRAME.get());
+                        for (var series : SuitSeries.values()) output.accept(PAItems.frame(series));
                         output.accept(PAItems.POWER_CELL.get());
                         output.accept(PAItems.FUSION_CORE.get());
                         output.accept(PAItems.SERVO_REPAIR_KIT.get());

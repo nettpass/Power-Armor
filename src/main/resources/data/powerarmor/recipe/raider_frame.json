@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "iIi",
+    "cPc",
+    "iIi"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "i": {
+      "item": "minecraft:iron_ingot"
+    },
+    "c": {
+      "item": "minecraft:copper_ingot"
+    },
+    "P": {
+      "item": "powerarmor:power_cell"
+    }
+  },
+  "result": {
+    "id": "powerarmor:raider_frame",
+    "count": 1
+  }
+}

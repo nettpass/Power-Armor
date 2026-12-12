@@ -40,7 +40,7 @@ public final class SuitProtection {
      * @return урон после всех снижений
      */
     public static float mitigate(ServerPlayer player, PowerArmorEntity suit, DamageSource source, float amount) {
-        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
+        ArmorSettings settings = ArmorSettings.forModel(suit.series());
         if (!settings.enabled()) {
             return amount;
         }
@@ -130,6 +130,6 @@ public final class SuitProtection {
     public static double exposureShield(ServerPlayer player) {
         var suit = SuitActions.currentSuit(player);
         if (suit == null || suit.transitioning() || !incompatibleArmor(player).isEmpty()) return 0;
-        return shielding(suit, ArmorSettings.forModel(suit.isT45()));
+        return shielding(suit, ArmorSettings.forModel(suit.series()));
     }
 }

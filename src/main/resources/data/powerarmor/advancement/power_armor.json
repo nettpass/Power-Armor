@@ -19,7 +19,13 @@
       "conditions": {
         "items": [
           {
-            "items": "powerarmor:power_armor_frame"
+            "items": [
+              "powerarmor:t45_frame",
+              "powerarmor:power_armor_frame",
+              "powerarmor:raider_frame",
+              "powerarmor:t51b_frame",
+              "powerarmor:x01_frame"
+            ]
           }
         ]
       }

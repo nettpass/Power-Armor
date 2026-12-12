@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.client.anim;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -13,23 +14,24 @@ import java.util.Optional;
 /**
  * Загрузка и кэширование геометрии и анимаций.
  *
- * <p>Файлы читаются один раз из ресурсов и держатся в памяти: модель
- * небольшая (28 кубов), а парсить её каждый кадр — бессмысленная работа.
+ * <p>Геометрия каждой серии загружается при первом обращении и хранится
+ * в памяти до следующей перезагрузки ресурсов.
  */
 public final class SuitAssets {
 
-    /** Геометрия костюма. */
-    public static final ResourceLocation GEO =
-            ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, "geo/powerarmor_t60.geo.json");
-    /** Анимации костюма. */
+    /** Общие анимации для всех серий. */
     public static final ResourceLocation ANIMATIONS =
             ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, "animations/powerarmor_t60.animation.json");
-    /** Текстура костюма. */
-    public static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(PowerArmor.MOD_ID, "textures/entity/powerarmor_t60.png");
+    /** Геометрия и текстуры серий. */
+    private static final Map<SuitSeries, ResourceLocation> GEO = new java.util.EnumMap<>(SuitSeries.class);
+    private static final Map<SuitSeries, ResourceLocation> TEXTURES = new java.util.EnumMap<>(SuitSeries.class);
+    static {
+        for (var series : SuitSeries.values()) {
+            GEO.put(series, PowerArmor.id("geo/powerarmor_" + series.id + ".geo.json"));
+            TEXTURES.put(series, PowerArmor.id("textures/entity/powerarmor_" + series.id + ".png"));
+        }
+    }
 
-    private static final ResourceLocation T45_GEO = PowerArmor.id("geo/powerarmor_t45.geo.json");
-    private static final ResourceLocation T45_TEXTURE = PowerArmor.id("textures/entity/powerarmor_t45.png");
     private static final Map<ResourceLocation, BedrockModel> MODELS = new HashMap<>();
     private static Map<String, BedrockAnimation> animations = Map.of();
     private static final Map<String, BedrockAnimation> BY_POSE = new HashMap<>();
@@ -38,16 +40,16 @@ public final class SuitAssets {
     }
 
     /** {@return модель костюма, загружается при первом обращении} */
-    public static BedrockModel model(boolean t45) {
-        return MODELS.computeIfAbsent(t45 ? T45_GEO : GEO, path -> {
+    public static BedrockModel model(SuitSeries series) {
+        return MODELS.computeIfAbsent(GEO.get(series), path -> {
             String json = read(path);
             if (json == null) throw new IllegalStateException("Missing power armor geometry " + path);
             return BedrockModel.parse(json);
         });
     }
 
-    public static ResourceLocation texture(boolean t45) {
-        return t45 ? T45_TEXTURE : TEXTURE;
+    public static ResourceLocation texture(SuitSeries series) {
+        return TEXTURES.get(series);
     }
 
     /** {@return карта анимаций} */
@@ -126,7 +128,7 @@ public final class SuitAssets {
 
     /** Проверка целостности ассетов — вызывается из отладочной команды. */
     public static String describe() {
-        BedrockModel current = model(false);
+        BedrockModel current = model(SuitSeries.T60);
         return current.identifier() + ": " + current.bones().size() + " костей, "
                 + SuitMeshRenderer.quadCount(current) + " граней, "
                 + animations().size() + " анимаций";

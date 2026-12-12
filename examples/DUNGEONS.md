@@ -1,6 +1,6 @@
 # Где находить силовую броню в Minecraft 1.21.1
 
-Выберите нужные строки и перенесите их в список `rules` раздела `[discovery]` в `config/powerarmor-common.toml`. В этом справочнике 5% на контейнер взяты для примера. Чтобы изменить частоту, замените `0.05` дробью от `0.0` до `1.0`. Для выбора одной комнаты достаточно одной строки. Значения по умолчанию находятся в [образце конфигурации](powerarmor-common.toml).
+Выберите нужные строки и перенесите их в список `rules` раздела `[discovery]` в `config/powerarmor-common.toml`. В этом справочнике 5% на контейнер взяты для примера. Чтобы изменить частоту, замените `0.05` дробью от `0.0` до `1.0`. Допустимые серии — raider, t45, t51b, t60 и x01. Для выбора одной комнаты достаточно одной строки. Значения по умолчанию находятся в [образце конфигурации](powerarmor-common.toml).
 
 - `frame` — каркас в добыче.
 - `parked` — открытый костюм рядом с сундуком при наличии места.
@@ -18,11 +18,11 @@ enabled = true
 rules = [
     "minecraft:chests/simple_dungeon | t45 | 0.05 | mixed",  # Подземелье со спавнером
     "minecraft:chests/abandoned_mineshaft | t45 | 0.05 | frame",  # Шахта, вагонетка
-    "minecraft:chests/pillager_outpost | t45 | 0.05 | parked | minecraft:pillager_outpost",  # Застава разбойников
+    "minecraft:chests/pillager_outpost | raider | 0.05 | parked | minecraft:pillager_outpost",  # Застава разбойников
     "minecraft:chests/desert_pyramid | t45 | 0.05 | frame | minecraft:desert_pyramid",  # Пирамида в пустыне
     "minecraft:chests/jungle_temple | t45 | 0.05 | mixed | minecraft:jungle_pyramid",  # Храм в джунглях
     "minecraft:chests/igloo_chest | t45 | 0.05 | frame | minecraft:igloo",  # Иглу
-    "minecraft:chests/woodland_mansion | t60 | 0.05 | mixed | minecraft:mansion",  # Лесной особняк
+    "minecraft:chests/woodland_mansion | t51b | 0.05 | mixed | minecraft:mansion",  # Лесной особняк
     "minecraft:chests/buried_treasure | t45 | 0.05 | frame | minecraft:buried_treasure",  # Зарытый клад
     "minecraft:chests/shipwreck_treasure | t45 | 0.05 | frame",  # Корабль, сокровища
     "minecraft:chests/shipwreck_supply | t45 | 0.05 | frame",  # Корабль, припасы
@@ -40,7 +40,7 @@ rules = [
     "minecraft:chests/bastion_bridge | t60 | 0.05 | parked | minecraft:bastion_remnant",  # Бастион, мост
     "minecraft:chests/bastion_hoglin_stable | t45 | 0.05 | mixed | minecraft:bastion_remnant",  # Бастион, стойла хоглинов
     "minecraft:chests/bastion_other | t45 | 0.05 | frame | minecraft:bastion_remnant",  # Бастион, прочие сундуки
-    "minecraft:chests/end_city_treasure | t60 | 0.05 | mixed | minecraft:end_city",  # Город Края
+    "minecraft:chests/end_city_treasure | x01 | 0.05 | mixed | minecraft:end_city",  # Город Края
     "minecraft:chests/trial_chambers/entrance | t45 | 0.05 | parked | minecraft:trial_chambers",  # Камеры испытаний, вход
     "minecraft:chests/trial_chambers/corridor | t45 | 0.05 | mixed | minecraft:trial_chambers",  # Камеры испытаний, коридор
     "minecraft:chests/trial_chambers/intersection | t45 | 0.05 | mixed | minecraft:trial_chambers",  # Камеры испытаний, перекрёсток

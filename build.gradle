@@ -40,7 +40,7 @@ neoForge {
                 gameDirectory = file('build/client-test')
                 if (project.hasProperty('captureMotion')) programArguments.addAll('--width', '1280', '--height', '720')
                 systemProperty 'powerarmor.expectFallout', project.hasProperty('expectFallout').toString()
-                systemProperty 'powerarmor.testT45', project.hasProperty('testT45').toString()
+                systemProperty 'powerarmor.testSeries', project.findProperty('testSeries') ?: (project.hasProperty('testT45') ? 't45' : 't60')
                 systemProperty 'powerarmor.captureMotion', project.hasProperty('captureMotion').toString()
             }
             client()
@@ -74,7 +74,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_license              : mod_license,
             mod_version              : mod_version,
             mod_authors              : mod_authors,
-            mod_description          : 'Силовая броня T-45 и T-60 с посадкой через спину, сменными батареями, защитой от радиации и настройкой находок в данжах.'
+            mod_description          : 'Силовая броня T-45, T-51b, T-60, X-01 и рейдеров с посадкой через спину, сменными батареями, защитой от радиации и настройкой находок в данжах.'
     ]
     inputs.properties replaceProperties
     expand replaceProperties

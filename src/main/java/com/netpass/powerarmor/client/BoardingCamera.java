@@ -17,6 +17,10 @@ final class BoardingCamera {
     private static Entity previousEntity;
     private BoardingCamera() {}
 
+    static boolean active(Minecraft mc) {
+        return camera != null && mc.getCameraEntity() == camera;
+    }
+
     static void update(Minecraft mc) {
         var player = mc.player;
         PowerArmorEntity suit = null;

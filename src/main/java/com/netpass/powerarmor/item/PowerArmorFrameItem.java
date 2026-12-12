@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.item;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.registry.PAEntities;
 import com.netpass.powerarmor.registry.PAItems;
@@ -34,8 +35,15 @@ import java.util.List;
  */
 public class PowerArmorFrameItem extends Item {
 
-    public PowerArmorFrameItem(Properties properties) {
+    private final SuitSeries series;
+
+    public PowerArmorFrameItem(Properties properties, SuitSeries series) {
         super(properties);
+        this.series = series;
+    }
+
+    public SuitSeries series() {
+        return series;
     }
 
     @Override
@@ -85,7 +93,7 @@ public class PowerArmorFrameItem extends Item {
     }
 
     public static com.netpass.powerarmor.entity.PowerArmorEntity createSuit(ItemStack frame, Level level) {
-        return (frame.is(PAItems.T45_FRAME.get()) ? PAEntities.T45 : PAEntities.POWER_ARMOR).get().create(level);
+        return PAEntities.suit(((PowerArmorFrameItem) frame.getItem()).series()).create(level);
     }
 
     @Override
@@ -121,14 +129,14 @@ public class PowerArmorFrameItem extends Item {
         tooltip.add(Component.translatable("tooltip.powerarmor.frame_stats",
                         settings.speedMultiplier(),
                         Math.round(settings.damageReduction() * 100.0),
-                        Math.round(settings.radiationShield() * 100.0))
+                        java.math.BigDecimal.valueOf(settings.radiationShield()).movePointRight(2).stripTrailingZeros().toPlainString())
                 .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("tooltip.powerarmor.frame_open").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     /** {@return каркас с заданным состоянием} */
     public static ItemStack create(ArmorSettings settings) {
-        ItemStack stack = new ItemStack(PAItems.POWER_ARMOR_FRAME.get());
+        ItemStack stack = new ItemStack(PAItems.frame(SuitSeries.T60));
         stack.set(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE,
                 SuitState.fresh(settings.maxBattery(), settings.maxDurability()));
         return stack;

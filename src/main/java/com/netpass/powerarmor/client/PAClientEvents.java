@@ -19,6 +19,12 @@ public final class PAClientEvents {
     @SubscribeEvent
     public static void onUse(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         var mc = Minecraft.getInstance();
+        // From the detached viewpoint the ray can hit the local player. Never send self-interactions.
+        if (BoardingCamera.active(mc)) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+            return;
+        }
         if (!event.isUseItem() || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
                 || mc.player == null || mc.player.getMainHandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem
                 || mc.player.getMainHandItem().is(com.netpass.powerarmor.registry.PAItems.SERVO_REPAIR_KIT.get())
@@ -90,13 +96,13 @@ public final class PAClientEvents {
     public static void renderArm(net.neoforged.neoforge.client.event.RenderArmEvent event) {
         if (!ClientSuitState.isWearing(event.getPlayer())) return;
         if (!com.netpass.powerarmor.config.ArmorSettings.get().showArmsFirstPerson()) return;
-        var model = com.netpass.powerarmor.client.anim.SuitAssets.model(ClientSuitState.link(event.getPlayer()).t45());
+        var model = com.netpass.powerarmor.client.anim.SuitAssets.model(ClientSuitState.link(event.getPlayer()).series());
         boolean right = event.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
         var forearm = model.bone(right ? "right_forearm" : "left_forearm");
         var upper = model.bone(right ? "right_arm" : "left_arm");
         var pose = event.getPoseStack();
         var vertices = event.getMultiBufferSource().getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
-                com.netpass.powerarmor.client.anim.SuitAssets.texture(ClientSuitState.link(event.getPlayer()).t45())));
+                com.netpass.powerarmor.client.anim.SuitAssets.texture(ClientSuitState.link(event.getPlayer()).series())));
         pose.pushPose();
         pose.translate((right ? -6 : 6) / 16F, 2 / 16F, 0);
         pose.scale(-0.84F, -0.84F, 0.84F);

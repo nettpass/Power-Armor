@@ -1,6 +1,9 @@
 package com.netpass.powerarmor.client.anim;
 
 import com.google.gson.JsonArray;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.core.Direction;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -82,32 +85,52 @@ public final class BedrockModel {
     public record Bone(String name, String parent, float[] pivot, List<Cube> cubes) {
     }
 
-    /**
-     * Куб.
-     *
-     * @param origin нижняя-задняя-правая точка в пикселях
-     * @param size   размеры по осям
-     * @param uv     UV-развёртка (два числа) или {@code null}
-     * @param faces  UV по граням, если развёртки нет
-     */
-    public record Cube(float[] pivot, float[] rotation, net.minecraft.client.model.geom.ModelPart.Cube mesh) {
+    public record Cube(float[] pivot, float[] rotation, Mesh mesh) {}
+
+    @FunctionalInterface
+    public interface Mesh {
+        void compile(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color);
     }
 
-    /**
-     * UV одной грани.
-     *
-     * @param uv     левый верхний угол в текстуре
-     * @param uvSize размер области
-     */
-    public record FaceUv(float[] uv, float[] uvSize) {
+    /** Precompute Blockbench per-face UVs once. The model uses Y-up coordinates in 1/16 block units. */
+    private record Vertex(float x, float y, float z, float u, float v, Direction normal) {}
+
+    private static Mesh faceMesh(JsonObject uv, float[] origin, float[] size, float width, float height) {
+        var vertices = new ArrayList<Vertex>(24);
+        for (Direction face : Direction.values()) {
+            var data = uv.getAsJsonObject(face.getName());
+            if (data == null) continue;
+            var start = readVec(data.get("uv"), 0);
+            var span = readVec(data.get("uv_size"), 0);
+            // Bits 0, 1 and 2 select the far X, Y and Z plane. Winding faces outwards.
+            int[] corners = switch (face) {
+                case NORTH -> new int[]{2, 3, 1, 0};
+                case SOUTH -> new int[]{7, 6, 4, 5};
+                case EAST -> new int[]{3, 7, 5, 1};
+                case WEST -> new int[]{6, 2, 0, 4};
+                case UP -> new int[]{6, 7, 3, 2};
+                case DOWN -> new int[]{0, 1, 5, 4};
+            };
+            for (int i = 0; i < 4; i++) {
+                int c = corners[i];
+                float u = (start[0] + (i == 1 || i == 2 ? span[0] : 0)) / width;
+                float v = (start[1] + (i >= 2 ? span[1] : 0)) / height;
+                vertices.add(new Vertex((origin[0] + (c & 1) * size[0]) / 16,
+                        (origin[1] + ((c >> 1) & 1) * size[1]) / 16,
+                        (origin[2] + ((c >> 2) & 1) * size[2]) / 16, u, v, face));
+            }
+        }
+        Vertex[] baked = vertices.toArray(Vertex[]::new);
+        return (pose, buffer, light, overlay, color) -> {
+            for (Vertex point : baked) {
+                var n = point.normal();
+                buffer.addVertex(pose, point.x(), point.y(), point.z()).setColor(color)
+                        .setUv(point.u(), point.v()).setOverlay(overlay).setLight(light)
+                        .setNormal(pose, n.getStepX(), n.getStepY(), n.getStepZ());
+            }
+        };
     }
 
-    /**
-     * Разбирает файл геометрии.
-     *
-     * @param json содержимое
-     * @return модель (берётся первая из {@code minecraft:geometry})
-     */
     public static BedrockModel parse(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
         JsonArray geometries = root.getAsJsonArray("minecraft:geometry");
@@ -149,12 +172,18 @@ public final class BedrockModel {
     private static Cube readCube(JsonObject cube, JsonObject description) {
         float[] origin = readVec(cube.get("origin"), 0);
         float[] size = readVec(cube.get("size"), 1);
-        float[] uv = readVec(cube.get("uv"), 0);
-        var mesh = new net.minecraft.client.model.geom.ModelPart.Cube((int) uv[0], (int) uv[1],
-                origin[0], origin[1], origin[2], size[0], size[1], size[2], 0, 0, 0, false,
-                description.get("texture_width").getAsFloat(), description.get("texture_height").getAsFloat(),
-                java.util.EnumSet.allOf(net.minecraft.core.Direction.class));
-        // Bedrock exports X-mirrored model coordinates. Convert the cube's local rotation once at load time.
+        float width = description.get("texture_width").getAsFloat();
+        float height = description.get("texture_height").getAsFloat();
+        Mesh mesh;
+        if (cube.has("uv") && cube.get("uv").isJsonObject()) {
+            mesh = faceMesh(cube.getAsJsonObject("uv"), origin, size, width, height);
+        } else {
+            float[] uv = readVec(cube.get("uv"), 0);
+            var vanilla = new net.minecraft.client.model.geom.ModelPart.Cube((int) uv[0], (int) uv[1],
+                    origin[0], origin[1], origin[2], size[0], size[1], size[2], 0, 0, 0, false,
+                    width, height, java.util.EnumSet.allOf(Direction.class));
+            mesh = vanilla::compile;
+        }
         float[] rotation = readVec(cube.get("rotation"), 0);
         rotation[0] = -rotation[0];
         rotation[2] = -rotation[2];

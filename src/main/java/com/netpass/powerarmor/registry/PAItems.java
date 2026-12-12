@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.registry;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.item.PowerArmorFrameItem;
 import com.netpass.powerarmor.item.PowerCellItem;
@@ -14,15 +15,25 @@ public final class PAItems {
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(PowerArmor.MOD_ID);
 
-    /** Каркас силовой брони — сам костюм в инвентаре. */
-    public static final DeferredItem<PowerArmorFrameItem> POWER_ARMOR_FRAME =
-            ITEMS.registerItem("power_armor_frame",
-                    PowerArmorFrameItem::new,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    private static final java.util.EnumMap<SuitSeries, DeferredItem<PowerArmorFrameItem>> FRAMES =
+            new java.util.EnumMap<>(SuitSeries.class);
 
-    public static final DeferredItem<PowerArmorFrameItem> T45_FRAME =
-            ITEMS.registerItem("t45_frame", PowerArmorFrameItem::new,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant());
+    static {
+        for (var series : SuitSeries.values()) {
+            var rarity = switch (series) {
+                case RAIDER -> Rarity.UNCOMMON;
+                case X01 -> Rarity.EPIC;
+                default -> Rarity.RARE;
+            };
+            FRAMES.put(series, ITEMS.registerItem(series.entityId() + "_frame",
+                    properties -> new PowerArmorFrameItem(properties, series),
+                    new Item.Properties().stacksTo(1).rarity(rarity).fireResistant()));
+        }
+    }
+
+    public static PowerArmorFrameItem frame(SuitSeries series) {
+        return FRAMES.get(series).get();
+    }
 
     /** Силовая батарея: восполняет заряд костюма. */
     public static final DeferredItem<PowerCellItem> POWER_CELL =

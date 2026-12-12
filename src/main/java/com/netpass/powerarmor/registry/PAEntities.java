@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.registry;
 
+import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import net.minecraft.core.registries.Registries;
@@ -14,27 +15,22 @@ public final class PAEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.ENTITY_TYPE, PowerArmor.MOD_ID);
 
-    /**
-     * Пустой костюм, стоящий в мире.
-     *
-     * <p>Хитбокс чуть шире игрока (0.8 × 2.1), чтобы за него цеплялся луч
-     * при нажатии ПКМ; седло-«крепление» сделано невидимым.
-     */
-    public static final DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> POWER_ARMOR =
-            registerSuit("power_armor");
-    public static final DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> T45 = registerSuit("t45");
+    private static final java.util.EnumMap<SuitSeries, DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>>>
+            SUITS = new java.util.EnumMap<>(SuitSeries.class);
 
-    private static DeferredHolder<EntityType<?>, EntityType<PowerArmorEntity>> registerSuit(String name) {
-        return ENTITIES.register(name, () -> EntityType.Builder
-                    .of(PowerArmorEntity::new, MobCategory.MISC)
-                    .sized(1.22F, 2.43F)
-                    .eyeHeight(1.85F)
-                    .clientTrackingRange(10)
-                    .updateInterval(2)
-                    .fireImmune()
-                    .build(PowerArmor.MOD_ID + ":" + name));
+    static {
+        for (var series : SuitSeries.values()) {
+            SUITS.put(series, ENTITIES.register(series.entityId(), () -> EntityType.Builder
+                    .<PowerArmorEntity>of((type, level) -> new PowerArmorEntity(type, level, series), MobCategory.MISC)
+                    .sized(1.22F, 2.43F).eyeHeight(1.85F)
+                    .clientTrackingRange(10).updateInterval(2).fireImmune()
+                    .build(PowerArmor.MOD_ID + ":" + series.entityId())));
+        }
     }
 
-    private PAEntities() {
+    public static EntityType<PowerArmorEntity> suit(SuitSeries series) {
+        return SUITS.get(series).get();
     }
+
+    private PAEntities() {}
 }

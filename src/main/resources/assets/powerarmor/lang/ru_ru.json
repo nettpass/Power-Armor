@@ -11,6 +11,7 @@
   "key.powerarmor.open_suit": "Хранилище брони",
   "container.powerarmor.suit": "Силовая броня",
   "tooltip.powerarmor.battery": "Заряд: %s%%",
+  "tooltip.powerarmor.cell_fixed": "Восполняет до %s ед. заряда",
   "tooltip.powerarmor.cell": "Восполняет %s%% заряда костюма",
   "tooltip.powerarmor.cell_hint": "Устанавливается в гнездо на спине свободной брони",
   "tooltip.powerarmor.fusion_core": "Полностью заряжает костюм",
@@ -44,7 +45,7 @@
   "subtitles.powerarmor.low_power": "Предупреждение о разряде",
   "death.attack.powerarmor.radiation": "%1$s погибает от облучения",
   "advancement.powerarmor.root.title": "Силовая броня",
-  "advancement.powerarmor.root.description": "Соберите каркас T-60",
+  "advancement.powerarmor.root.description": "Получите любой каркас силовой брони",
   "message.powerarmor.rear_socket": "Выйдите из брони и наведите прицел на круглое гнездо на спине",
   "message.powerarmor.servicing": "Замок ядра занят",
   "message.powerarmor.inserting": "Ядро входит в гнездо…",
@@ -58,5 +59,12 @@
   "message.powerarmor.close_for_core": "Для установки ядра закройте люк: Shift + ПКМ пустой рукой сзади",
   "hud.powerarmor.open": "%s · Раскрыть броню",
   "hud.powerarmor.board": "%s · Забраться внутрь",
-  "hud.powerarmor.close": "%s · Закрыть броню"
+  "hud.powerarmor.close": "%s · Закрыть броню",
+  "item.powerarmor.raider_frame": "Каркас рейдерской брони",
+  "entity.powerarmor.raider": "Рейдерская силовая броня",
+  "item.powerarmor.t51b_frame": "Каркас T-51b",
+  "entity.powerarmor.t51b": "T-51b",
+  "item.powerarmor.x01_frame": "Каркас X-01",
+  "entity.powerarmor.x01": "X-01",
+  "entity.powerarmor.power_armor": "T-60"
 }
