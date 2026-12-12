@@ -18,7 +18,7 @@
   "tooltip.powerarmor.repair_disabled": "Ремонт отключён в настройках",
   "tooltip.powerarmor.frame_durability": "Состояние: %s / %s",
   "tooltip.powerarmor.frame_place": "ПКМ по земле, чтобы развернуть",
-  "tooltip.powerarmor.frame_open": "Shift + ПКМ — войти прямо из инвентаря",
+  "tooltip.powerarmor.frame_open": "Shift + ПКМ развернёт открытый каркас. Нажмите R для посадки.",
   "tooltip.powerarmor.frame_stats": "Скорость x%s   Защита %s%%   Радиация %s%%",
   "tooltip.powerarmor.no_falloutzone": "Радиационная защита требует Fallout Zone",
   "message.powerarmor.entered": "Люк защёлкнут",
@@ -52,5 +52,10 @@
   "hud.powerarmor.insert": "%s · Вставить элемент",
   "hud.powerarmor.lock": "%s · Повернуть фиксатор",
   "message.powerarmor.rear_blocked": "Освободите место за спиной брони для посадки и выхода",
-  "message.powerarmor.board_from_rear": "Подойдите к броне сзади, чтобы забраться внутрь"
+  "message.powerarmor.board_from_rear": "Подойдите к броне сзади, чтобы забраться внутрь",
+  "message.powerarmor.opened": "Створки открываются. Для посадки нажмите ещё раз.",
+  "message.powerarmor.close_for_core": "Для установки ядра закройте люк: Shift + ПКМ пустой рукой сзади",
+  "hud.powerarmor.open": "%s · Раскрыть броню",
+  "hud.powerarmor.board": "%s · Забраться внутрь",
+  "hud.powerarmor.close": "%s · Закрыть броню"
 }

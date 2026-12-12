@@ -13,6 +13,25 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = PowerArmor.MOD_ID, value = Dist.CLIENT)
 public final class PAClientEvents {
 
+    private static boolean hatchClickHeld;
+    private static boolean toggleHeld;
+
+    @SubscribeEvent
+    public static void onUse(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        var mc = Minecraft.getInstance();
+        if (!event.isUseItem() || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || mc.player == null || mc.player.getMainHandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem
+                || mc.player.getMainHandItem().is(com.netpass.powerarmor.registry.PAItems.SERVO_REPAIR_KIT.get())
+                || !(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)
+                || !(hit.getEntity() instanceof com.netpass.powerarmor.entity.PowerArmorEntity suit)
+                || suit.isOccupied() || suit.servicing()) return;
+        if (hatchClickHeld) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+        hatchClickHeld = true;
+    }
+
     private PAClientEvents() {
     }
 
@@ -20,6 +39,7 @@ public final class PAClientEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (!minecraft.options.keyUse.isDown()) hatchClickHeld = false;
         BoardingCamera.update(minecraft);
         if (minecraft.level != null && !minecraft.isPaused()) {
             minecraft.level.players().forEach(SuitGait::update);
@@ -30,8 +50,10 @@ public final class PAClientEvents {
             drain(PAKeys.OPEN_SUIT);
             return;
         }
+        if (!PAKeys.TOGGLE_SUIT.isDown()) toggleHeld = false;
         while (PAKeys.TOGGLE_SUIT.consumeClick()) {
-            PANetwork.sendAction(SuitActionPayload.TOGGLE);
+            if (!toggleHeld) PANetwork.sendAction(SuitActionPayload.TOGGLE);
+            toggleHeld = PAKeys.TOGGLE_SUIT.isDown();
         }
         while (PAKeys.OPEN_SUIT.consumeClick()) {
             PANetwork.sendAction(SuitActionPayload.OPEN_MENU);

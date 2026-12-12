@@ -18,7 +18,7 @@
   "tooltip.powerarmor.repair_disabled": "Repairing is disabled in the config",
   "tooltip.powerarmor.frame_durability": "Condition: %s / %s",
   "tooltip.powerarmor.frame_place": "Right-click the ground to deploy",
-  "tooltip.powerarmor.frame_open": "Hold Shift and right-click to enter from the inventory",
+  "tooltip.powerarmor.frame_open": "Sneak and use to deploy an open frame. Press the suit key to climb in.",
   "tooltip.powerarmor.frame_stats": "Speed x%s   Damage -%s%%   Radiation -%s%%",
   "tooltip.powerarmor.no_falloutzone": "Radiation shielding requires Fallout Zone",
   "message.powerarmor.entered": "Suit locked in",
@@ -52,5 +52,10 @@
   "hud.powerarmor.insert": "%s · Insert core",
   "hud.powerarmor.lock": "%s · Turn locking ring",
   "message.powerarmor.rear_blocked": "Clear the space behind the armor to enter or exit",
-  "message.powerarmor.board_from_rear": "Approach the back of the suit to climb in"
+  "message.powerarmor.board_from_rear": "Approach the back of the suit to climb in",
+  "message.powerarmor.opened": "Opening. Use again to climb in.",
+  "message.powerarmor.close_for_core": "Close the hatch first: sneak and use an empty hand from behind",
+  "hud.powerarmor.open": "%s · Open armor",
+  "hud.powerarmor.board": "%s · Climb in",
+  "hud.powerarmor.close": "%s · Close armor"
 }

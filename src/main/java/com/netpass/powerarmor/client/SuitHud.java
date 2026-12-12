@@ -36,12 +36,21 @@ public final class SuitHud {
         }
         if (minecraft.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() instanceof com.netpass.powerarmor.entity.PowerArmorEntity suit
-                && suit.aimingAtSocket(player)) {
+                && !suit.isOccupied() && suit.atRearSocket(player)) {
             boolean hasCore = player.getMainHandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem
                     || player.getOffhandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem;
-            if (suit.readyToLock() || (!suit.servicing() && hasCore)) {
+            String key = null;
+            if (!suit.isOpen() && !suit.hatchMoving() && suit.aimingAtSocket(player)) {
+                if (suit.readyToLock()) key = "hud.powerarmor.lock";
+                else if (!suit.servicing() && hasCore) key = "hud.powerarmor.insert";
+            }
+            if (!suit.servicing() && !suit.hatchMoving() && player.getMainHandItem().isEmpty() && !hasCore) {
+                key = suit.isOpen() ? (player.isShiftKeyDown() ? "hud.powerarmor.close" : "hud.powerarmor.board")
+                        : "hud.powerarmor.open";
+            }
+            if (key != null) {
                 var prompt = net.minecraft.network.chat.Component.translatable(
-                        suit.readyToLock() ? "hud.powerarmor.lock" : "hud.powerarmor.insert",
+                        key,
                         minecraft.options.keyUse.getTranslatedKeyMessage());
                 var gui = event.getGuiGraphics();
                 gui.drawCenteredString(minecraft.font, prompt, gui.guiWidth() / 2, gui.guiHeight() / 2 + 17, 0xFFE8B0);

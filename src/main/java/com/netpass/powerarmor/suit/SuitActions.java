@@ -178,6 +178,12 @@ public final class SuitActions {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
             return false;
         }
+        if (suit.hatchMoving()) return false;
+        if (!suit.isOpen()) {
+            suit.moveParkedHatch(true);
+            player.displayClientMessage(Component.translatable("message.powerarmor.opened"), true);
+            return true;
+        }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
                 PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
         suit.startBoarding(player, true);
@@ -279,7 +285,7 @@ public final class SuitActions {
     public static void release(ServerPlayer pilot, PowerArmorEntity suit) {
         suit.endBoarding();
         suit.setPilot(null);
-        suit.setOpen(false);
+        suit.setOpen(true);
         SuitAttributes.clear(pilot);
         SuitPowerTick.forget(pilot.getUUID());
         pilot.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
@@ -291,6 +297,10 @@ public final class SuitActions {
 
     public static boolean chargeSuit(Player player, PowerArmorEntity suit, ItemStack cell, InteractionHand hand) {
         if (!(cell.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem powerCell)) return false;
+        if (suit.isOpen() || suit.hatchMoving()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.close_for_core"), true);
+            return false;
+        }
         if (suit.isOccupied() || !suit.aimingAtSocket(player)) {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_socket"), true);
             return false;

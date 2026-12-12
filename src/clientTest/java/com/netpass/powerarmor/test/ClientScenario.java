@@ -72,6 +72,23 @@ public final class ClientScenario {
         }
     }
 
+    private static boolean filmingGait() {
+        return ticks >= 334 && ticks <= 550 && Boolean.getBoolean("powerarmor.captureMotion");
+    }
+
+    @SubscribeEvent
+    public static void frameGait(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
+        if (filmingGait()) event.setDistance(3.15F);
+    }
+
+    @SubscribeEvent
+    public static void filmGait(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles event) {
+        if (filmingGait()) {
+            event.setYaw(event.getYaw() + 66);
+            event.setPitch(-4);
+        }
+    }
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
@@ -89,14 +106,14 @@ public final class ClientScenario {
         }
         if (!started || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
         ++ticks;
-        if (Boolean.getBoolean("powerarmor.captureMotion") && ticks % 2 == 0) {
-            if (ticks >= 108 && ticks <= 150) screenshot(mc, "service-" + ticks);
-            if (ticks >= 308 && ticks <= 348) screenshot(mc, "stride-" + (ticks - 72));
-            if (ticks >= 366 && ticks <= 396) screenshot(mc, "sprint-" + (ticks - 72));
+        if (Boolean.getBoolean("powerarmor.captureMotion")) {
+            if (ticks >= 340 && ticks <= 405) screenshot(mc, "walk-demo-" + (ticks - 340));
+            if (ticks >= 466 && ticks <= 541) screenshot(mc, "run-demo-" + (ticks - 466));
+            if (ticks == 210) screenshot(mc, "parked-open");
         }
-        if ((ticks >= 176 && ticks <= 246) || (ticks >= 454 && ticks <= 522)) {
-            boolean entry = ticks <= 246;
-            int age = ticks - (entry ? 175 : 452);
+        boolean entry = ticks >= 218 && ticks <= 288;
+        if (entry || (ticks >= 556 && ticks <= 624)) {
+            int age = ticks - (entry ? 217 : 554);
             if (Boolean.getBoolean("powerarmor.captureMotion"))
                 screenshot(mc, (entry ? "entry-" : "exit-") + age);
             if (age == 28 || age == 45) {
@@ -109,12 +126,10 @@ public final class ClientScenario {
                 });
             }
         }
-        int scenario = ticks <= 175 ? ticks : ticks <= 247 ? -1 :
-                ticks <= 452 ? ticks - 72 : ticks <= 524 ? -1 : ticks - 144;
-        switch (scenario) {
+        switch (ticks) {
             case 20 -> server(mc, p -> {
                 var level = p.serverLevel();
-                for (int x=-24; x<=24; x++) for (int z=-24; z<=24; z++)
+                for (int x=-12; x<=12; x++) for (int z=-12; z<=105; z++)
                     level.setBlockAndUpdate(new BlockPos(x,-60,z), Blocks.SMOOTH_STONE.defaultBlockState());
                 level.setDayTime(2500);
                 p.connection.teleport(2.2,-59,3.6,0,0);
@@ -178,8 +193,30 @@ public final class ClientScenario {
                 });
                 screenshot(mc,"t60-socket-seated");
             }
-            case 175 -> {mc.options.hideGui=true;PANetwork.sendAction(SuitActionPayload.TOGGLE);}
-            case 196 -> {
+            case 169 -> mc.player.getInventory().selected = 1;
+            case 175 -> {
+                if (T45) mc.options.keyUse.setDown(true);
+                else PANetwork.sendAction(SuitActionPayload.TOGGLE);
+            }
+            case 181 -> server(mc, p -> {
+                var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
+                check(suit.isOpen() && suit.hatchMoving() && !suit.isOccupied(), "first action opens empty armor");
+                check(!SuitActions.enterSuit(p,suit), "boarding blocked until the opening motion ends");
+            });
+            case 211 -> {
+                mc.options.keyUse.setDown(false);
+                server(mc, p -> {
+                    var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
+                    check(suit.isOpen() && !suit.hatchMoving() && !suit.isOccupied() && suit.hatchTime(0)==.75F,
+                            "open suit waits for a new press");
+                });
+            }
+            case 217 -> {
+                if (T45) clickSuit(mc);
+                else PANetwork.sendAction(SuitActionPayload.TOGGLE);
+            }
+            case 291 -> mc.player.getInventory().selected = 0;
+            case 310 -> {
                 check(mc.getCameraEntity() == mc.player, "restored camera after entry");
                 check(ClientSuitState.link(mc.player).t45() == T45 && ClientSuitState.isWearing(mc.player),"wearing state synchronized to client");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -195,30 +232,30 @@ public final class ClientScenario {
                     check(Math.abs(before-p.getHealth()-4*(1-ArmorSettings.get().damageReduction()))<.01,"general damage reduction " + ArmorSettings.get().damageReduction());
                 });
             }
-            case 200 -> {mc.options.setCameraType(CameraType.FIRST_PERSON);}
+            case 314 -> {mc.options.setCameraType(CameraType.FIRST_PERSON);}
 
-            case 220 -> {
+            case 334 -> {
                 mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
                 server(mc,p -> {
                     charged=SuitActions.currentSuit(p).getSuitState().energy();
                     check(charged>initial && p.getMainHandItem().getCount()==1,"one battery consumed and charge increased");
                 });
                 mc.options.keyUp.setDown(true);
-                mc.options.keyRight.setDown(true);
+                mc.options.keyRight.setDown(false);
                 mc.options.hideGui=true;
             }
-            case 235 -> screenshot(mc,"t60-walking");
-            case 241, 265 -> {
+            case 409 -> screenshot(mc,"t60-walking");
+            case 415, 439 -> {
                 sampleStart = mc.player.position();
                 phaseStart = com.netpass.powerarmor.client.GaitProbe.phase(mc.player);
             }
-            case 253 -> {
+            case 427 -> {
                 normalTravel = mc.player.position().distanceTo(sampleStart);
                 normalPhase = Math.abs(com.netpass.powerarmor.client.GaitProbe.phase(mc.player) - phaseStart);
                 server(mc,p -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                         net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 60, 2, false, false)));
             }
-            case 277 -> {
+            case 451 -> {
                 double travel = mc.player.position().distanceTo(sampleStart);
                 double phase = Math.abs(com.netpass.powerarmor.client.GaitProbe.phase(mc.player) - phaseStart);
                 check(travel < normalTravel * .8 && normalPhase > .05 && travel > .1
@@ -226,15 +263,15 @@ public final class ClientScenario {
                         "gait phase per block at regular and reduced walking speeds: " + normalPhase + "/" + normalTravel + " and " + phase + "/" + travel);
                 server(mc,p -> p.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN));
             }
-            case 280 -> {
+            case 454 -> {
                 mc.options.keyRight.setDown(false);
                 mc.options.keySprint.setDown(true);
             }
-            case 307 -> {
+            case 481 -> {
                 check(mc.player.isSprinting(), "client entered sprint");
                 screenshot(mc,"t60-sprint");
             }
-            case 380 -> {
+            case 554 -> {
                 mc.options.keySprint.setDown(false);
                 mc.options.keyUp.setDown(false);
                 mc.options.keyRight.setDown(false);
@@ -245,51 +282,61 @@ public final class ClientScenario {
                 });
                 PANetwork.sendAction(SuitActionPayload.TOGGLE);
             }
-            case 405 -> {
+            case 651 -> {
                 check(mc.getCameraEntity() == mc.player, "restored camera after exit");
                 check(!ClientSuitState.isWearing(mc.player),"exit synchronized to client");
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(suit!=null && !suit.isOccupied() && !suit.isOpen(),"same suit parked at exit");
+                    check(suit!=null && !suit.isOccupied() && suit.isOpen() && suit.hatchTime(0)==.75F,"same suit parked open at exit");
                     check(p.distanceTo(suit)<3,"parked beside pilot");
                     parked = suit.getSuitState();
                     var saved=new CompoundTag();
                     check(suit.save(saved),"parked entity included in world save");
                     var copy=net.minecraft.world.entity.EntityType.loadEntityRecursive(saved,p.serverLevel(),e->e);
                     check(copy instanceof PowerArmorEntity restored && restored.getUUID().equals(suitId) && restored.isT45()==T45
-                            && restored.getSuitState().equals(suit.getSuitState()),"UUID, charge and durability survive serialization");
+                            && restored.isOpen() && restored.getSuitState().equals(suit.getSuitState()),"UUID, charge and durability survive serialization");
                     check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1)<.001,"speed restored on exit");
                 });
                 mc.level.disconnect();
                 mc.disconnect(new TitleScreen());
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> { throw new AssertionError("reopen world"); });
             }
-            case 455 -> {
+            case 701 -> {
                 server(mc, p -> {
                     var suit = (PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(suit != null && !suit.isOccupied() && suit.getSuitState().equals(parked),
+                    check(suit != null && suit.isOpen() && !suit.hatchMoving() && !suit.isOccupied() && suit.getSuitState().equals(parked),
                             "parked suit retained charge and durability after reopening the world");
                 });
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     Vec3 rear = Vec3.directionFromRotation(0, suit.getYRot()).scale(-2);
                     p.connection.teleport(suit.getX()+rear.x,suit.getY(),suit.getZ()+rear.z,suit.getYRot(),6);
+                    p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+                    p.setShiftKeyDown(true);
+                    suit.interact(p, InteractionHand.MAIN_HAND);
+                    p.setShiftKeyDown(false);
+                    check(!suit.isOpen() && suit.hatchMoving() && !suit.isOccupied(), "manual close after reload");
+                });
+            }
+            case 720 -> {
+                server(mc,p -> {
+                    var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(PAItems.FUSION_CORE.get()));
                     suit.interact(p, InteractionHand.MAIN_HAND);
                     check(suit.servicing() && p.getMainHandItem().isEmpty(), "full fusion core accepted");
                 });
             }
-            case 460 -> {
+            case 725 -> {
                 mc.level.disconnect();
                 mc.disconnect(new TitleScreen());
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> {throw new AssertionError("reopen during service");});
             }
-            case 500 -> server(mc,p -> {
+            case 775 -> server(mc,p -> {
                 var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                 check(suit.readyToLock() && suit.isT45()==T45, "unlocked core and armor series survive reload");
                 suit.interact(p, InteractionHand.MAIN_HAND);
             });
-            case 525 -> {
+            case 803 -> {
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.get().maxBattery(),

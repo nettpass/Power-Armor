@@ -14,7 +14,7 @@ public final class BoardingMotion {
     }
 
     public static float aperture(float phase) {
-        return ease(phase, 0, .28F) * (1 - ease(phase, .75F, 1));
+        return 1 - ease(phase, .75F, 1);
     }
 
     public static Vec3 localFeet(float phase) {

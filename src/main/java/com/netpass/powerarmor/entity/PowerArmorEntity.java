@@ -68,7 +68,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     private static final EntityDataAccessor<Boolean> NEEDS_LOCK =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.BOOLEAN);
     private boolean pendingFusionCore;
-    private int closeAfter;
+    private static final int HATCH_TICKS = 15;
+    private static final EntityDataAccessor<Long> HATCH_END =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
     // Signed end tick: positive for entry, negative for exit, zero while parked or driven.
     private static final EntityDataAccessor<Long> BOARDING_END =
             SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.LONG);
@@ -118,8 +120,6 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             player.connection.teleport(feet.x, feet.y, feet.z, getYRot(), 0);
     }
 
-    private float previousHatch;
-    private float hatch;
     private double energyRemainder;
 
     public int consumeFraction(double cost) {
@@ -130,7 +130,9 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     }
 
     public float hatchTime(float partialTick) {
-        return net.minecraft.util.Mth.lerp(partialTick, previousHatch, hatch) * 0.75F;
+        float remaining = net.minecraft.util.Mth.clamp(
+                (entityData.get(HATCH_END) - level().getGameTime() - partialTick) / HATCH_TICKS, 0F, 1F);
+        return .75F * (isOpen() ? 1F - remaining : remaining);
     }
 
     public void setPilot(Player player) {
@@ -156,6 +158,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         builder.define(PILOT, -1);
         builder.define(BOARDING_END, 0L);
         builder.define(DATA_OPEN, false);
+        builder.define(HATCH_END, 0L);
         builder.define(SERVICE_END, -1L);
         builder.define(SERVICE_OPERATOR, 0);
         builder.define(NEEDS_LOCK, false);
@@ -180,9 +183,20 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     /** Открывает или закрывает люк. */
     public void setOpen(boolean open) {
-        this.entityData.set(DATA_OPEN, open);
-        closeAfter = open ? 18 : 0;
+        entityData.set(DATA_OPEN, open);
+        entityData.set(HATCH_END, 0L);
+    }
 
+    public boolean hatchMoving() {
+        return level().getGameTime() < entityData.get(HATCH_END);
+    }
+
+    public void moveParkedHatch(boolean open) {
+        if (isOccupied() || servicing() || hatchMoving() || isOpen() == open) return;
+        entityData.set(DATA_OPEN, open);
+        entityData.set(HATCH_END, level().getGameTime() + HATCH_TICKS);
+        level().playSound(null, blockPosition(), open ? net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN
+                : net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .8F, .65F);
     }
 
     public boolean servicing() {
@@ -355,10 +369,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     public void tick() {
         super.tick();
         ageTicks++;
-        previousHatch = hatch;
-        hatch = net.minecraft.util.Mth.clamp(hatch + (isOpen() ? 1 : -1) / 15F, 0F, 1F);
         if (level().isClientSide) return;
-        if (closeAfter > 0 && --closeAfter == 0) setOpen(false);
         if (servicing()) tickService();
         if (!isOccupied()) return;
         if (!(level().getEntity(entityData.get(PILOT)) instanceof Player pilot) || !pilot.isAlive()
@@ -383,7 +394,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (!servicing() && hand == InteractionHand.MAIN_HAND
+        if (!servicing() && !(isOpen() && player.isShiftKeyDown() && held.isEmpty())
+                && hand == InteractionHand.MAIN_HAND
                 && !(held.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem)
                 && !held.is(PAItems.SERVO_REPAIR_KIT.get())
                 && player.getOffhandItem().getItem() instanceof com.netpass.powerarmor.item.PowerCellItem) {
@@ -413,6 +425,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
         // A parked suit can be relocated only by a pilot.
         if (player.isShiftKeyDown()) {
+            if (held.isEmpty() && atRearSocket(player) && isOpen() && !isOccupied()) {
+                moveParkedHatch(false);
+                return InteractionResult.CONSUME;
+            }
             return InteractionResult.FAIL;
         }
 
