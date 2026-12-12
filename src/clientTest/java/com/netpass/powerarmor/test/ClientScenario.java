@@ -1,6 +1,9 @@
 package com.netpass.powerarmor.test;
 
 import com.netpass.powerarmor.suit.PlayerSuitLink;
+import com.netpass.powerarmor.suit.SuitBody;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.EntityType;
 import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.client.ClientSuitState;
@@ -51,6 +54,8 @@ public final class ClientScenario {
     private static int ticks;
     private static SuitState parked;
     private static UUID suitId;
+    private static int clientId;
+    private static PowerArmorEntity falling;
     private static Vec3 start;
     private static int charged;
     private static int initial;
@@ -200,20 +205,49 @@ public final class ClientScenario {
         }
     }
 
+    private static int handTicks;
+    private static void handDemo(Minecraft mc) {
+        int h = ++handTicks;
+        if (h == 1) {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            mc.player.getInventory().selected=2;
+        }
+        if (h==11 || h==23 || h==46) mc.player.swing(InteractionHand.MAIN_HAND);
+        if (h==30) mc.options.keyShift.setDown(true);
+        if (h==52) mc.options.keyShift.setDown(false);
+        if (h==58) mc.player.getInventory().selected=3;
+        if (h==62) mc.options.keyUse.setDown(true);
+        if (h==72) check(mc.player.isUsingItem() && mc.player.getUseItem().is(Items.GOLDEN_APPLE),"animated item use");
+        if (h==82) mc.options.keyUse.setDown(false);
+        if (h==87) mc.player.getInventory().selected=2;
+        if (h==88) server(mc,p -> p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.SHIELD)));
+        if (h==92) mc.options.keyUse.setDown(true);
+        if (h==101) check(mc.player.isUsingItem() && mc.player.getUsedItemHand()==InteractionHand.OFF_HAND,
+                "offhand shield in use");
+        if (h==108) mc.options.keyUse.setDown(false);
+        if (h==110) server(mc,p -> p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.TORCH)));
+        if (h==114) mc.getEntityRenderDispatcher().setRenderHitBoxes(true);
+        if (h==133) {
+            mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+            mc.player.getInventory().selected=0;
+        }
+        screenshot(mc,"action-"+h);
+    }
+
     private static boolean filmingGait() {
-        return ticks >= 334 && ticks <= 550 && Boolean.getBoolean("powerarmor.captureMotion");
+        return ticks >= 333 && ticks <= 550 && Boolean.getBoolean("powerarmor.captureMotion");
     }
 
     @SubscribeEvent
     public static void frameGait(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
-        if (filmingGait()) event.setDistance(3.15F);
+        if (filmingGait()) event.setDistance(3.38F);
     }
 
     @SubscribeEvent
     public static void filmGait(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles event) {
         if (filmingGait()) {
-            event.setYaw(event.getYaw() + 66);
-            event.setPitch(-4);
+            event.setYaw(event.getYaw() + (ticks == 333 ? 49 - handTicks*.54F : 26));
+            event.setPitch(-12);
         }
     }
 
@@ -235,6 +269,10 @@ public final class ClientScenario {
         if (started && mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)
             throw new AssertionError("Disconnected during client scenario at tick " + ticks);
         if (!started || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
+        if (ticks==333 && handTicks<133 && Boolean.getBoolean("powerarmor.captureMotion")) {
+            handDemo(mc);
+            return;
+        }
         ++ticks;
         // Minecraft clears held keys on focus changes. Drive the controls for the entire test interval.
         if (ticks >= 334 && ticks < 554) {
@@ -303,6 +341,12 @@ public final class ClientScenario {
                 check(suit.position().equals(anchor) && suit.getDeltaMovement().equals(Vec3.ZERO)
                         && !suit.isPushedByFluid(), "parked armor resists impulse, piston movement and currents");
                 suitId=suit.getUUID();
+                clientId=suit.getId();
+                falling=com.netpass.powerarmor.registry.PAEntities.suit(SERIES).create(level);
+                falling.moveTo(-7.5,-52,.5,0,0);
+                falling.setOpen(true);
+                level.addFreshEntity(falling);
+                falling.setDeltaMovement(new Vec3(1,1,1));
                 int cap=ArmorSettings.forModel(SERIES).maxBattery();
                 initial=0;
                 check(suit.getSuitState().energy()==cap && suit.getSuitState().maxDurability()==ArmorSettings.forModel(SERIES).maxDurability(), "fresh model capacity and durability");
@@ -311,6 +355,18 @@ public final class ClientScenario {
                 p.connection.teleport(2.2,-59,3.4,150,7);
             });
             case 60 -> {
+                server(mc,p -> {
+                    check(falling.onGround() && Math.abs(falling.getY()+59)<.001 && falling.getX()==-7.5
+                            && falling.getZ()==.5 && falling.isOpen(), "vertical gravity without drift");
+                    p.attack(falling);
+                    check(falling.isAlive(), "survival cannot remove parked suit");
+                    var type=p.gameMode.getGameModeForPlayer();
+                    p.setGameMode(GameType.CREATIVE);
+                    try {
+                        p.attack(falling);
+                        check(falling.isRemoved(), "creative attack removes parked suit");
+                    } finally {p.setGameMode(type);}
+                });
                 mc.options.hideGui=true;
                 var model = com.netpass.powerarmor.client.anim.SuitAssets.model(SERIES);
                 check(model.identifier().contains(SERIES.id) && model.bone("core") != null
@@ -399,10 +455,28 @@ public final class ClientScenario {
             case 291 -> mc.player.getInventory().selected = 0;
             case 310 -> {
                 check(mc.getCameraEntity() == mc.player, "restored camera after entry");
+                check(Math.abs(mc.player.getBbWidth()-SuitBody.WIDTH)<.001 && Math.abs(mc.player.getBbHeight()-SuitBody.HEIGHT)<.001,
+                        "client drives with the armor body");
+                var shell=(PowerArmorEntity)mc.level.getEntity(clientId);
+                check(shell.isInvisible() && shell.getBoundingBox().getSize()==0 && !shell.isPickable(), "no second client hitbox");
                 check(ClientSuitState.link(mc.player).series() == SERIES && ClientSuitState.isWearing(mc.player),"wearing state synchronized to client");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
                 server(mc,p -> {
                     var suit=SuitActions.currentSuit(p);check(suit!=null && suit.getUUID().equals(suitId),"entered original suit");
+                    check(suit.getBoundingBox().getSize()==0 && !suit.isPickable() && !suit.canBeCollidedWith()
+                            && !suit.isAttackable() && !suit.blocksBuilding && !suit.canBeHitByProjectile(), "inactive server shell");
+                    check(Math.abs(p.getBbWidth()-SuitBody.WIDTH)<.001 && Math.abs(p.getBbHeight()-SuitBody.HEIGHT)<.001
+                            && p.getBoundingBox().contains(p.position().add(.52,2.31,0)), "pilot occupies full armor hitbox");
+                    var above = p.blockPosition().above(2);
+                    p.serverLevel().setBlockAndUpdate(above,Blocks.STONE.defaultBlockState());
+                    try {
+                        check(!p.serverLevel().noCollision(p,p.getBoundingBox()) && p.serverLevel().noCollision(p,
+                                p.getDimensions(net.minecraft.world.entity.Pose.CROUCHING).makeBoundingBox(p.position())),
+                                "two-block clearance fits only crouched armor");
+                        check(!SuitActions.exitSuit(p) && !suit.transitioning(),"cannot leave standing armor inside ceiling");
+                    } finally {p.serverLevel().removeBlock(above,false);}
+                    var horse=EntityType.HORSE.create(p.serverLevel());
+                    check(!p.startRiding(horse,true) && !p.isPassenger(), "forced animal mount blocked");
                     start=p.position();
                     check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED) - 0.1 * ArmorSettings.forModel(SERIES).speedMultiplier()) < .001, "configured speed applied");
 
@@ -414,7 +488,14 @@ public final class ClientScenario {
                     check(Math.abs(before-p.getHealth()-4*(1-ArmorSettings.forModel(SERIES).damageReduction()))<.01,"general damage reduction " + ArmorSettings.forModel(SERIES).damageReduction());
                 });
             }
-            case 314 -> {mc.options.setCameraType(CameraType.FIRST_PERSON);}
+            case 314 -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                server(mc,p -> {
+                    p.getInventory().setItem(2,new ItemStack(Items.DIAMOND_PICKAXE));
+                    p.getInventory().setItem(3,new ItemStack(Items.GOLDEN_APPLE));
+                    p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.TORCH));
+                });
+            }
 
             case 334 -> {
                 mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -422,9 +503,28 @@ public final class ClientScenario {
                     charged=SuitActions.currentSuit(p).getSuitState().energy();
                     check(charged>initial && p.getMainHandItem().getCount()==1,"one battery consumed and charge increased");
                 });
+                mc.player.getInventory().selected=2;
                 mc.options.keyRight.setDown(false);
                 mc.options.hideGui=true;
             }
+            case 340 -> mc.options.keyShift.setDown(true);
+            case 350 -> {
+                check(mc.player.isCrouching() && Math.abs(mc.player.getBbHeight()-SuitBody.CROUCH.height())<.001, "crouched armor dimensions");
+                server(mc,p -> check(p.isCrouching() && Math.abs(p.getBbHeight()-SuitBody.CROUCH.height())<.001, "server crouched hitbox"));
+                screenshot(mc,"crouched");
+            }
+            case 357 -> mc.options.keyShift.setDown(false);
+            case 366 -> {
+                check(mc.player.getMainHandItem().is(Items.DIAMOND_PICKAXE) && mc.player.getOffhandItem().is(Items.TORCH),"both hands synced");
+                screenshot(mc,"hands");
+                mc.player.swing(InteractionHand.MAIN_HAND);
+            }
+            case 369 -> screenshot(mc,"swing");
+            case 371 -> screenshot(mc,"swing-through");
+            case 375 -> mc.player.swing(InteractionHand.OFF_HAND);
+            case 378 -> screenshot(mc,"offhand");
+            case 384 -> mc.options.keyJump.setDown(true);
+            case 389 -> { mc.options.keyJump.setDown(false);screenshot(mc,"jump"); }
             case 409 -> screenshot(mc,"t60-walking");
             case 415, 439 -> {
                 sampleStart = mc.player.position();
@@ -462,10 +562,13 @@ public final class ClientScenario {
             case 651 -> {
                 check(mc.getCameraEntity() == mc.player, "restored camera after exit");
                 check(!ClientSuitState.isWearing(mc.player),"exit synchronized to client");
+                check(Math.abs(mc.player.getBbWidth()-.6)<.001,"client dimensions restored on exit");
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     check(suit!=null && !suit.isOccupied() && suit.isOpen() && suit.hatchTime(0)==.75F,"same suit parked open at exit");
                     check(p.distanceTo(suit)<3,"parked beside pilot");
+                    check(Math.abs(p.getBbHeight()-1.8)<.001 && suit.isPickable() && !suit.isInvisible()
+                            && Math.abs(suit.getBoundingBox().getYsize()-SuitBody.HEIGHT)<.001,"separate bodies restored on exit");
                     prepareRuins(p);
                     parked = suit.getSuitState();
                     var saved=new CompoundTag();

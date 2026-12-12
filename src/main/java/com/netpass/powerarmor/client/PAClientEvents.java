@@ -48,7 +48,11 @@ public final class PAClientEvents {
         if (!minecraft.options.keyUse.isDown()) hatchClickHeld = false;
         BoardingCamera.update(minecraft);
         if (minecraft.level != null && !minecraft.isPaused()) {
-            minecraft.level.players().forEach(SuitGait::update);
+            for (var player : minecraft.level.players()) {
+                boolean driving = ClientSuitState.isWearing(player) && !boarding(player);
+                com.netpass.powerarmor.suit.SuitBody.resize(player, driving);
+                SuitGait.update(player);
+            }
         }
         if (minecraft.player == null || minecraft.screen != null) {
             // Нажатия не должны срабатывать в меню и чате.
@@ -66,12 +70,16 @@ public final class PAClientEvents {
         }
     }
 
+    private static boolean boarding(net.minecraft.world.entity.player.Player player) {
+        return !player.level().getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class,
+                player.getBoundingBox().inflate(3), e -> e.transitioning() && e.pilotedBy(player)).isEmpty();
+    }
+
     @SubscribeEvent
     public static void renderPilot(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof net.minecraft.client.player.AbstractClientPlayer player)
                 || !ClientSuitState.isWearing(player)) return;
-        if (!player.level().getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class,
-                player.getBoundingBox().inflate(3), e -> e.transitioning() && e.pilotedBy(player)).isEmpty()) {
+        if (boarding(player)) {
             event.setCanceled(true);
             return;
         }

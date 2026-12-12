@@ -1,6 +1,7 @@
 package com.netpass.powerarmor.registry;
 
 import com.netpass.powerarmor.suit.SuitSeries;
+import com.netpass.powerarmor.suit.SuitBody;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import net.minecraft.core.registries.Registries;
@@ -22,7 +23,7 @@ public final class PAEntities {
         for (var series : SuitSeries.values()) {
             SUITS.put(series, ENTITIES.register(series.entityId(), () -> EntityType.Builder
                     .<PowerArmorEntity>of((type, level) -> new PowerArmorEntity(type, level, series), MobCategory.MISC)
-                    .sized(1.22F, 2.43F).eyeHeight(1.85F)
+                    .sized(SuitBody.WIDTH, SuitBody.HEIGHT).eyeHeight(SuitBody.EYES)
                     .clientTrackingRange(10).updateInterval(2).fireImmune()
                     .build(PowerArmor.MOD_ID + ":" + series.entityId())));
         }

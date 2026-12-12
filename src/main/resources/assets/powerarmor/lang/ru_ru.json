@@ -53,7 +53,7 @@
   "entity.powerarmor.t45": "T-45",
   "hud.powerarmor.insert": "%s · Вставить элемент",
   "hud.powerarmor.lock": "%s · Повернуть фиксатор",
-  "message.powerarmor.rear_blocked": "Освободите место за спиной брони для посадки и выхода",
+  "message.powerarmor.rear_blocked": "Для посадки и выхода освободите место над бронёй и за её спиной",
   "message.powerarmor.board_from_rear": "Подойдите к броне сзади, чтобы забраться внутрь",
   "message.powerarmor.opened": "Створки открываются. Для посадки нажмите ещё раз.",
   "message.powerarmor.close_for_core": "Для установки ядра закройте люк: Shift + ПКМ пустой рукой сзади",

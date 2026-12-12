@@ -1,6 +1,9 @@
 package com.netpass.powerarmor.entity;
 
 import com.netpass.powerarmor.suit.SuitSeries;
+import com.netpass.powerarmor.suit.SuitBody;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.MoverType;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.suit.BoardingMotion;
 import com.netpass.powerarmor.suit.SuitActions;
@@ -26,20 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Пустой костюм силовой брони, стоящий в мире.
- *
- * <p>Сущность неподвижна: её нельзя толкнуть или сдвинуть взрывом, она не тонет
- * и не горит. Костюм можно только:
- * <ul>
- *   <li>занять — ПКМ, если внутри пусто;</li>
- *   <li>переместить, войдя внутрь и управляя костюмом;</li>
- *   <li>заправить батареей и починить ремкомплектом — ПКМ предметом.</li>
- * </ul>
- *
- * <p>Внутри игрока костюм едет вместе с ним: его позиция синхронизируется,
- * потому что от неё зависит, где он останется после выхода.
- */
+/** Пустой каркас падает вертикально, занятый хранит состояние и следует за пилотом. */
 public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.client.render.AnimatedSuit {
 
     /** Состояние костюма: заряд и прочность. */
@@ -97,13 +87,14 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     public boolean rearClear(Player pilot) {
         Vec3 rear = boardingFeet(0);
-        var box = pilot.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(rear);
+        var box = Player.STANDING_DIMENSIONS.scale(pilot.getScale()).makeBoundingBox(rear);
         Vec3 travel = position().subtract(rear);
         return level().getWorldBorder().isWithinBounds(box)
                 && !level().getBlockCollisions(pilot, box.expandTowards(travel).inflate(0, .01, 0).move(0,.03,0)).iterator().hasNext();
     }
 
     public void startBoarding(ServerPlayer pilot, boolean enter) {
+        SuitBody.resize(pilot, false);
         setPilot(pilot);
         setOpen(false);
         long end = level().getGameTime() + BoardingMotion.TICKS;
@@ -354,6 +345,29 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     // Поведение
     // ------------------------------------------------------------------
 
+    private boolean stowed() {
+        return entityData != null && isOccupied() && !transitioning();
+    }
+
+    @Override
+    protected AABB makeBoundingBox() {
+        return stowed() ? new AABB(position(), position()) : super.makeBoundingBox();
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key == PILOT || key == BOARDING_END) {
+            blocksBuilding = !isOccupied();
+            setBoundingBox(makeBoundingBox());
+        }
+    }
+
+    @Override
+    public boolean isInvisible() {
+        return stowed() || super.isInvisible();
+    }
+
     @Override
     public boolean isPickable() {
         return !isOccupied() && !this.isRemoved();
@@ -371,12 +385,37 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     @Override
     public boolean isAttackable() {
-        return false;
+        return !isOccupied() && isAlive();
+    }
+
+    @Override
+    public boolean skipAttackInteraction(Entity attacker) {
+        if (!(attacker instanceof Player player) || !player.isCreative() || !isAttackable()) return true;
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(ParticleTypes.POOF, getX(), getY()+1.1, getZ(), 18, .45, .8, .45, .04);
+            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.ANVIL_BREAK,
+                    SoundSource.BLOCKS, .65F, 1.25F);
+            discard();
+        }
+        return true;
     }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
         return false;
+    }
+
+    // Do not accept horizontal impulse from currents, explosions, pistons or other entities.
+    private double fallSpeed;
+
+    private void settle() {
+        if (isNoGravity()) {
+            fallSpeed = 0;
+            return;
+        }
+        fallSpeed = Math.max(-3.92, (fallSpeed - .08) * .98);
+        super.move(MoverType.SELF, new Vec3(0, fallSpeed, 0));
+        if (onGround()) fallSpeed = 0;
     }
 
     @Override
@@ -385,7 +424,11 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         ageTicks++;
         if (level().isClientSide) return;
         if (servicing()) tickService();
-        if (!isOccupied()) return;
+        if (!isOccupied()) {
+            settle();
+            return;
+        }
+        fallSpeed = 0;
         if (!(level().getEntity(entityData.get(PILOT)) instanceof Player pilot) || !pilot.isAlive()
                 || !pilot.getData(PAAttachments.SUIT_LINK).suit().filter(getUUID()::equals).isPresent()) {
             endBoarding();
@@ -462,7 +505,12 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     @Override
     public void move(net.minecraft.world.entity.MoverType cause, Vec3 motion) {
-        // Only pilot tracking places this entity. Pistons and other movers cannot translate it.
+        // Only settle() and pilot tracking are allowed to move this entity.
+    }
+
+    @Override
+    public void setDeltaMovement(Vec3 ignored) {
+        super.setDeltaMovement(Vec3.ZERO);
     }
 
     @Override

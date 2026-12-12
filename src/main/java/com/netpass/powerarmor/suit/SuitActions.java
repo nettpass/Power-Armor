@@ -255,6 +255,7 @@ public final class SuitActions {
         }
         PowerArmorEntity suit = currentSuit(player);
         if (suit == null) {
+            SuitBody.resize(player, false);
             // Ссылка есть, а сущности нет (например, её удалили) — просто чистим.
             if (SuitPower.isWearing(player)) {
                 SuitAttributes.clear(player);
@@ -264,7 +265,8 @@ public final class SuitActions {
         }
         if (suit.transitioning()) return false;
         suit.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
-        if (!suit.rearClear(player)) {
+        if (!suit.rearClear(player) || !player.level().noCollision(player,
+                SuitBody.STANDING.makeBoundingBox(player.position()).deflate(1.0E-6))) {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
             return false;
         }
@@ -280,6 +282,7 @@ public final class SuitActions {
         Vec3 feet = entered ? suit.position() : suit.boardingFeet(0);
         pilot.connection.teleport(feet.x, feet.y, feet.z, suit.getYRot(), 0);
         if (entered) {
+            SuitBody.resize(pilot, true);
             SuitAttributes.apply(pilot, ArmorSettings.forModel(suit.series()), suit.getSuitState(), true);
         } else {
             release(pilot, suit);
@@ -288,6 +291,7 @@ public final class SuitActions {
     }
 
     public static void release(ServerPlayer pilot, PowerArmorEntity suit) {
+        SuitBody.resize(pilot, false);
         suit.endBoarding();
         suit.setPilot(null);
         suit.setEquipmentBlocked(false);

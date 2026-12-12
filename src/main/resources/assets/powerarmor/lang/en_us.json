@@ -53,7 +53,7 @@
   "entity.powerarmor.t45": "T-45",
   "hud.powerarmor.insert": "%s · Insert core",
   "hud.powerarmor.lock": "%s · Turn locking ring",
-  "message.powerarmor.rear_blocked": "Clear the space behind the armor to enter or exit",
+  "message.powerarmor.rear_blocked": "Clear the space above and behind the armor to enter or exit",
   "message.powerarmor.board_from_rear": "Approach the back of the suit to climb in",
   "message.powerarmor.opened": "Opening. Use again to climb in.",
   "message.powerarmor.close_for_core": "Close the hatch first: sneak and use an empty hand from behind",

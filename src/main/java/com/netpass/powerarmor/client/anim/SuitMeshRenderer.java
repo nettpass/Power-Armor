@@ -9,6 +9,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 public final class SuitMeshRenderer {
     private SuitMeshRenderer() {}
 
+    @FunctionalInterface
+    public interface Layer {
+        void adjust(String bone, BedrockAnimation.Channel channel, float[] values);
+    }
+
     public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
                               BedrockAnimation animation, double time, int light, float scale, boolean coreVisible) {
         render(pose, vertices, model, animation, time, null, 0, 1, light, scale, coreVisible);
@@ -17,10 +22,16 @@ public final class SuitMeshRenderer {
     public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
                               BedrockAnimation animation, double time, BedrockAnimation outgoing, double outgoingTime,
                               float mix, int light, float scale, boolean coreVisible) {
+        render(pose, vertices, model, animation, time, outgoing, outgoingTime, mix, light, scale, coreVisible, null);
+    }
+
+    public static void render(PoseStack pose, VertexConsumer vertices, BedrockModel model,
+                              BedrockAnimation animation, double time, BedrockAnimation outgoing, double outgoingTime,
+                              float mix, int light, float scale, boolean coreVisible, Layer layer) {
         for (var bone : model.bones()) {
             if (!coreVisible && bone.name().equals("core")) continue;
             pose.pushPose();
-            animate(pose, model, bone, animation, time, outgoing, outgoingTime, mix, scale);
+            animate(pose, model, bone, animation, time, outgoing, outgoingTime, mix, scale, layer);
             drawBone(pose, vertices, bone, light, scale);
             pose.popPose();
         }
@@ -37,12 +48,20 @@ public final class SuitMeshRenderer {
 
     public static void animate(PoseStack pose, BedrockModel model, BedrockModel.Bone bone,
                                 BedrockAnimation clip, double time, BedrockAnimation outgoing, double outgoingTime, float mix, float scale) {
+        animate(pose, model, bone, clip, time, outgoing, outgoingTime, mix, scale, null);
+    }
+
+    public static void animate(PoseStack pose, BedrockModel model, BedrockModel.Bone bone,
+                               BedrockAnimation clip, double time, BedrockAnimation outgoing, double outgoingTime,
+                               float mix, float scale, Layer layer) {
         if (clip == null) return;
-        if (bone.parent() != null) animate(pose, model, model.bone(bone.parent()), clip, time, outgoing, outgoingTime, mix, scale);
+        if (bone.parent() != null) animate(pose, model, model.bone(bone.parent()), clip, time, outgoing, outgoingTime, mix, scale, layer);
         float[] motion = new float[3];
         sample(bone.name(), BedrockAnimation.Channel.POSITION, clip, time, outgoing, outgoingTime, mix, motion);
+        if (layer != null) layer.adjust(bone.name(), BedrockAnimation.Channel.POSITION, motion);
         pose.translate(motion[0] * scale, motion[1] * scale, motion[2] * scale);
         sample(bone.name(), BedrockAnimation.Channel.ROTATION, clip, time, outgoing, outgoingTime, mix, motion);
+        if (layer != null) layer.adjust(bone.name(), BedrockAnimation.Channel.ROTATION, motion);
         rotateAt(pose, bone.pivot(), motion, scale);
     }
 

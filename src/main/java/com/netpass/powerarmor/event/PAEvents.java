@@ -3,6 +3,9 @@ package com.netpass.powerarmor.event;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import com.netpass.powerarmor.registry.PAAttachments;
 import com.netpass.powerarmor.suit.PlayerSuitLink;
+import com.netpass.powerarmor.suit.SuitBody;
+import net.minecraft.world.entity.animal.Animal;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import com.netpass.powerarmor.suit.SuitActions;
 import com.netpass.powerarmor.suit.SuitAttributes;
 import com.netpass.powerarmor.suit.SuitPowerTick;
@@ -32,6 +35,15 @@ public final class PAEvents {
     private PAEvents() {
     }
 
+    @SubscribeEvent
+    public void onMount(EntityMountEvent event) {
+        if (event.isMounting() && event.getEntityMounting() instanceof Player player
+                && event.getEntityBeingMounted() instanceof Animal
+                && player.getData(PAAttachments.SUIT_LINK).riding()) {
+            event.setCanceled(true);
+        }
+    }
+
     /**
      * Тик костюма: расход заряда и поддержание ссылки на сущность.
      *
@@ -50,11 +62,13 @@ public final class PAEvents {
         PowerArmorEntity suit = SuitActions.currentSuit(player);
         if (suit == null) {
             // Костюм пропал — снимаем ссылку, иначе игрок останется «в невидимой броне».
+            SuitBody.resize(player, false);
             player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
             SuitAttributes.clear(player);
             return;
         }
         if (suit.transitioning()) return;
+        SuitBody.resize(player, true);
         var blocked = SuitProtection.incompatibleArmor(player);
         if (!blocked.isEmpty()) {
             if (!suit.equipmentBlocked()) {
@@ -152,6 +166,7 @@ public final class PAEvents {
     @SubscribeEvent
     public void onPlayerClone(PlayerEvent.Clone event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            SuitBody.resize(player, false);
             player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
             SuitAttributes.clear(player);
         }
@@ -162,6 +177,7 @@ public final class PAEvents {
     public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SuitAttributes.clear(player);
+            SuitBody.resize(player, false);
             player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.NONE);
         }
     }
