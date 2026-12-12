@@ -30,7 +30,7 @@ public final class SuitPower {
     /**
      * {@return true, если игрок в разряженном костюме}
      *
-     * <p>Разряженный костюм не даёт прибавки к скорости и не защищает от радиации.
+     * <p>Разряженный костюм теряет прибавку к скорости и использует пассивную защиту.
      */
     public static boolean isDepleted(Player player) {
         PlayerSuitLink link = link(player);

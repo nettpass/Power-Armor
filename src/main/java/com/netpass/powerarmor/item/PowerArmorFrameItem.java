@@ -56,8 +56,8 @@ public class PowerArmorFrameItem extends Item {
         if (suit == null) {
             return InteractionResult.FAIL;
         }
-        ArmorSettings settings = ArmorSettings.get();
-        SuitState state = SuitState.of(stack, settings.maxBattery());
+        ArmorSettings settings = ArmorSettings.forFrame(stack);
+        SuitState state = SuitState.of(stack, settings);
         if (state.durability() <= 0) {
             player.displayClientMessage(Component.translatable("message.powerarmor.broken_frame")
                     .withStyle(ChatFormatting.DARK_RED), true);
@@ -111,8 +111,8 @@ public class PowerArmorFrameItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
                                 TooltipFlag flag) {
-        ArmorSettings settings = ArmorSettings.get();
-        SuitState state = SuitState.of(stack, settings.maxBattery());
+        ArmorSettings settings = ArmorSettings.forFrame(stack);
+        SuitState state = SuitState.of(stack, settings);
         tooltip.add(state.batteryLine(settings.maxBattery()));
         tooltip.add(Component.translatable("tooltip.powerarmor.frame_durability",
                         state.durability(), state.maxDurability())
@@ -130,7 +130,7 @@ public class PowerArmorFrameItem extends Item {
     public static ItemStack create(ArmorSettings settings) {
         ItemStack stack = new ItemStack(PAItems.POWER_ARMOR_FRAME.get());
         stack.set(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE,
-                SuitState.fresh(settings.maxBattery(), 1000));
+                SuitState.fresh(settings.maxBattery(), settings.maxDurability()));
         return stack;
     }
 }

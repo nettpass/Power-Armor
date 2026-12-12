@@ -25,6 +25,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.structures.StrongholdPieces;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
@@ -61,6 +65,128 @@ public final class ClientScenario {
     }
     private static void screenshot(Minecraft mc, String name) {
         Screenshot.grab(mc.gameDirectory, (T45 ? (name.startsWith("t60") ? name.replace("t60", "t45") : "t45-" + name) : name) + ".png", mc.getMainRenderTarget(), msg -> PowerArmor.LOGGER.info("{}",msg.getString()));
+    }
+
+    private static final BlockPos RUIN = new BlockPos(8,-59,42);
+    private static java.util.List<? extends String> previousRules;
+    private static UUID foundSuit;
+
+    private static net.minecraft.world.level.block.entity.ChestBlockEntity lootChest(
+            ServerPlayer p, BlockPos pos, String name) {
+        var level = p.serverLevel();
+        level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity)level.getBlockEntity(pos);
+        chest.setLootTable(net.minecraft.resources.ResourceKey.create(Registries.LOOT_TABLE,
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("chests/"+name)), 1234L);
+        chest.setChanged();
+        return chest;
+    }
+
+    private static void prepareRuins(ServerPlayer p) {
+        var rules = com.netpass.powerarmor.config.PowerArmorConfig.LOOT_RULES;
+        previousRules = rules.get();
+        String model = T45 ? "t45" : "t60";
+        rules.set(java.util.List.of(
+                "minecraft:chests/simple_dungeon | "+model+" | 1 | parked",
+                "minecraft:chests/abandoned_mineshaft | "+model+" | 1 | frame",
+                "minecraft:chests/stronghold_corridor | "+model+" | 1 | frame | minecraft:stronghold",
+                "minecraft:chests/ancient_city | "+model+" | 0 | frame",
+                "minecraft:chests/bastion_treasure | "+model+" | 1 | mixed"));
+        lootChest(p, RUIN, "simple_dungeon");
+        var chest = lootChest(p, RUIN.south(12), "abandoned_mineshaft");
+        chest.unpackLootTable(p);
+        var frame = T45 ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get();
+        check(chest.countItem(frame)==1, "one frame in matching loot table");
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack item = chest.getItem(slot);
+            if (!item.is(frame)) continue;
+            var cfg = ArmorSettings.forModel(T45);
+            SuitState s = SuitState.of(item, cfg);
+            check(s.maxDurability()==cfg.maxDurability() && s.durabilityFraction()>=.149
+                    && s.durabilityFraction()<=.701 && s.energyFraction(cfg.maxBattery())<=.351,
+                    "random condition and remaining charge on frame");
+        }
+        var wrong = lootChest(p, RUIN.south(16), "stronghold_corridor");
+        wrong.unpackLootTable(p);
+        check(wrong.countItem(frame)==0, "structure filter rejected matching table outside stronghold");
+        // Register one vanilla corridor in the test world, leaving the previous chest outside.
+        var level = p.serverLevel();
+        var inside = RUIN.north(18);
+        var chunk = level.getChunkAt(inside);
+        var stronghold = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("stronghold"));
+        var room = new StrongholdPieces.ChestCorridor(1, level.getRandom(), new BoundingBox(
+                6, -60, 21, 10, -56, 27), Direction.SOUTH);
+        var start = new StructureStart(stronghold,chunk.getPos(),0,new PiecesContainer(java.util.List.of(room)));
+        var section = net.minecraft.core.SectionPos.of(inside);
+        level.structureManager().setStartForStructure(section,stronghold,start,chunk);
+        level.structureManager().addReferenceForStructure(section,stronghold,chunk.getPos().toLong(),chunk);
+        var right = lootChest(p, inside, "stronghold_corridor");
+        right.unpackLootTable(p);
+        check(right.countItem(frame)==1, "structure filter accepted a stronghold corridor");
+        var never = lootChest(p, RUIN.south(20), "ancient_city");
+        never.unpackLootTable(p);
+        check(never.countItem(frame)==0, "zero probability");
+        var cramped = lootChest(p, RUIN.south(26), "bastion_treasure");
+        for (int x=-4; x<=4; x++) for (int z=-4; z<=4; z++)
+            p.serverLevel().setBlockAndUpdate(cramped.getBlockPos().offset(x,2,z), Blocks.STONE.defaultBlockState());
+    }
+
+    private static void inspectRuins(ServerPlayer p, boolean second) {
+        var level = p.serverLevel();
+        var suits = level.getEntitiesOfClass(PowerArmorEntity.class, new net.minecraft.world.phys.AABB(RUIN).inflate(5));
+        check(suits.size()==1 && suits.getFirst().isT45()==T45 && suits.getFirst().isOpen(),
+                "one open abandoned suit after reload, count=" + suits.size());
+        var found = suits.getFirst();
+        if (second) {
+            check(found.getUUID().equals(foundSuit), "same discovery across two loads");
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity)level.getBlockEntity(RUIN);
+            check(chest.getLootTable()!=null, "discovery did not consume unopened loot");
+            chest.unpackLootTable(p);
+            check(chest.countItem(T45 ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get())==0,
+                    "no duplicate frame beside parked suit");
+            com.netpass.powerarmor.config.PowerArmorConfig.LOOT_RULES.set(previousRules);
+        } else {
+            foundSuit = found.getUUID();
+            check(found.getSuitState().durabilityFraction() <= .701 && found.rearClear(p), "accessible weathered suit");
+            var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity)level.getBlockEntity(RUIN.south(26));
+            chest.unpackLootTable(p);
+            check(chest.countItem(T45 ? PAItems.T45_FRAME.get() : PAItems.POWER_ARMOR_FRAME.get())==1,
+                    "mixed mode delivers frame under low ceiling");
+        }
+    }
+
+    private static void checkFallout(ServerPlayer p, PowerArmorEntity suit) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("falloutzone")) {
+            check(!Boolean.getBoolean("powerarmor.expectFallout"), "standalone optional compatibility");
+            return;
+        }
+        var level = p.serverLevel();
+        var pos = p.blockPosition().east(2);
+        var block = level.getBlockState(pos);
+        var state = suit.getSuitState();
+        try {
+            level.setBlockAndUpdate(pos, Blocks.MAGMA_BLOCK.defaultBlockState());
+            var scanner = Class.forName("com.netpass.falloutzone.radiation.RadiationScanner");
+            var method = scanner.getMethod("sample", net.minecraft.server.level.ServerLevel.class,
+                    net.minecraft.world.entity.LivingEntity.class);
+            for (boolean powered : new boolean[]{true, false}) {
+                suit.setSuitState(powered ? state : state.withEnergy(0));
+                var sample = method.invoke(null, level, p);
+                var type = sample.getClass();
+                double raw = type.getField("rate").getDouble(sample);
+                double effective = type.getField("effectiveRate").getDouble(sample);
+                var cfg = ArmorSettings.forModel(T45);
+                double factor = powered ? cfg.radiationShield() : cfg.unpoweredShield();
+                check(raw > 0 && Math.abs(effective/raw - (1-factor)) < 1e-6,
+                        "FalloutZone dose powered=" + powered + " raw=" + raw + " effective=" + effective);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            level.setBlockAndUpdate(pos, block);
+            suit.setSuitState(state);
+        }
     }
 
     private static void clickSuit(Minecraft mc) {
@@ -145,9 +271,10 @@ public final class ClientScenario {
                 check(suit.position().equals(anchor) && suit.getDeltaMovement().equals(Vec3.ZERO)
                         && !suit.isPushedByFluid(), "parked armor resists impulse, piston movement and currents");
                 suitId=suit.getUUID();
-                int cap=ArmorSettings.get().maxBattery();
+                int cap=ArmorSettings.forModel(T45).maxBattery();
                 initial=0;
-                suit.setSuitState(new SuitState(initial,1000,1000));
+                check(suit.getSuitState().energy()==cap && suit.getSuitState().maxDurability()==ArmorSettings.forModel(T45).maxDurability(), "fresh model capacity and durability");
+                suit.setSuitState(suit.getSuitState().withEnergy(initial));
                 p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(PAItems.POWER_CELL.get(),2));
                 p.connection.teleport(2.2,-59,3.4,150,7);
             });
@@ -188,7 +315,7 @@ public final class ClientScenario {
             case 160 -> {
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.get().energyPerCell()
+                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.forModel(T45).energyPerCell()
                             && p.getMainHandItem().getCount()==1,"locking the core commits exactly one recharge");
                 });
                 screenshot(mc,"t60-socket-seated");
@@ -209,6 +336,22 @@ public final class ClientScenario {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     check(suit.isOpen() && !suit.hatchMoving() && !suit.isOccupied() && suit.hatchTime(0)==.75F,
                             "open suit waits for a new press");
+                    var slot=net.minecraft.world.entity.EquipmentSlot.CHEST;
+                    var chest=new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);
+                    p.setItemSlot(slot,chest);
+                    check(!SuitActions.enterSuit(p,suit) && !suit.isOccupied() && p.getItemBySlot(slot)==chest,
+                            "boarding refused without removing equipment");
+                    var allowed = com.netpass.powerarmor.config.PowerArmorConfig.UNDER_ARMOR;
+                    var old = allowed.get();
+                    try {
+                        allowed.set(java.util.List.of("minecraft:iron_chestplate"));
+                        check(com.netpass.powerarmor.suit.SuitProtection.incompatibleArmor(p).isEmpty(), "allowed equipment ID");
+                        allowed.set(java.util.List.of("#minecraft:chest_armor"));
+                        check(com.netpass.powerarmor.suit.SuitProtection.incompatibleArmor(p).isEmpty(), "allowed equipment tag");
+                    } finally {
+                        allowed.set(old);
+                        p.setItemSlot(slot,ItemStack.EMPTY);
+                    }
                 });
             }
             case 217 -> {
@@ -223,13 +366,14 @@ public final class ClientScenario {
                 server(mc,p -> {
                     var suit=SuitActions.currentSuit(p);check(suit!=null && suit.getUUID().equals(suitId),"entered original suit");
                     start=p.position();
-                    check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED) - 0.1 * ArmorSettings.get().speedMultiplier()) < .001, "configured speed applied");
+                    check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED) - 0.1 * ArmorSettings.forModel(T45).speedMultiplier()) < .001, "configured speed applied");
 
+                    checkFallout(p, suit);
                     var radiation=p.damageSources().source(net.minecraft.resources.ResourceKey.create(Registries.DAMAGE_TYPE,PowerArmor.id("radiation")));
                     float before=p.getHealth();p.hurt(radiation,10);
-                    check(Math.abs(before-p.getHealth()-10*(1-ArmorSettings.get().radiationShield()))<.01,"radiation shielding " + ArmorSettings.get().radiationShield());
+                    check(Math.abs(before-p.getHealth()-10*(1-ArmorSettings.forModel(T45).radiationShield()))<.01,"radiation shielding " + ArmorSettings.forModel(T45).radiationShield());
                     p.invulnerableTime=0; before=p.getHealth();p.hurt(p.damageSources().generic(),4);
-                    check(Math.abs(before-p.getHealth()-4*(1-ArmorSettings.get().damageReduction()))<.01,"general damage reduction " + ArmorSettings.get().damageReduction());
+                    check(Math.abs(before-p.getHealth()-4*(1-ArmorSettings.forModel(T45).damageReduction()))<.01,"general damage reduction " + ArmorSettings.forModel(T45).damageReduction());
                 });
             }
             case 314 -> {mc.options.setCameraType(CameraType.FIRST_PERSON);}
@@ -289,6 +433,7 @@ public final class ClientScenario {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     check(suit!=null && !suit.isOccupied() && suit.isOpen() && suit.hatchTime(0)==.75F,"same suit parked open at exit");
                     check(p.distanceTo(suit)<3,"parked beside pilot");
+                    prepareRuins(p);
                     parked = suit.getSuitState();
                     var saved=new CompoundTag();
                     check(suit.save(saved),"parked entity included in world save");
@@ -302,6 +447,7 @@ public final class ClientScenario {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> { throw new AssertionError("reopen world"); });
             }
             case 701 -> {
+                server(mc,p -> inspectRuins(p,false));
                 server(mc, p -> {
                     var suit = (PowerArmorEntity)p.serverLevel().getEntity(suitId);
                     check(suit != null && suit.isOpen() && !suit.hatchMoving() && !suit.isOccupied() && suit.getSuitState().equals(parked),
@@ -332,6 +478,7 @@ public final class ClientScenario {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> {throw new AssertionError("reopen during service");});
             }
             case 775 -> server(mc,p -> {
+                inspectRuins(p,true);
                 var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
                 check(suit.readyToLock() && suit.isT45()==T45, "unlocked core and armor series survive reload");
                 suit.interact(p, InteractionHand.MAIN_HAND);
@@ -339,7 +486,7 @@ public final class ClientScenario {
             case 803 -> {
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.get().maxBattery(),
+                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.forModel(T45).maxBattery(),
                             "unfinished installation survived world reload and filled the reactor");
                 });
                 PowerArmor.LOGGER.info("{} CLIENT SCENARIO PASSED", T45 ? "T45" : "T60");

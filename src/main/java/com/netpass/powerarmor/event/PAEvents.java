@@ -55,8 +55,26 @@ public final class PAEvents {
             return;
         }
         if (suit.transitioning()) return;
+        var blocked = SuitProtection.incompatibleArmor(player);
+        if (!blocked.isEmpty()) {
+            if (!suit.equipmentBlocked()) {
+                SuitAttributes.clear(player);
+                suit.setEquipmentBlocked(true);
+            }
+            if (SuitActions.exitSuit(player)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "message.powerarmor.remove_armor", blocked.getHoverName()), true);
+            }
+            return;
+        }
+        if (suit.equipmentBlocked()) {
+            suit.setEquipmentBlocked(false);
+            SuitAttributes.apply(player, com.netpass.powerarmor.config.ArmorSettings.forModel(suit.isT45()),
+                    suit.getSuitState(), true);
+        }
         SuitPowerTick.tick(player, suit);
-        var settings = com.netpass.powerarmor.config.ArmorSettings.get();
+        var settings = com.netpass.powerarmor.config.ArmorSettings.forModel(suit.isT45());
+        SuitAttributes.updateSprint(player, settings, suit.isPowered());
         if (link.energy() != suit.getSuitState().energy() || link.capacity() != settings.maxBattery()) {
             player.setData(PAAttachments.SUIT_LINK, PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
         }
@@ -73,6 +91,7 @@ public final class PAEvents {
             return;
         }
         if (suit.transitioning()) return;
+        if (!SuitProtection.incompatibleArmor(player).isEmpty()) return;
         DamageSource source = event.getSource();
         float after = SuitProtection.mitigate(player, suit, source, event.getAmount());
         event.setAmount(after);
@@ -88,7 +107,7 @@ public final class PAEvents {
             return;
         }
         PowerArmorEntity suit = SuitActions.currentSuit(player);
-        if (suit != null) {
+        if (suit != null && !suit.equipmentBlocked()) {
             SuitPowerTick.onJump(player, suit);
         }
     }

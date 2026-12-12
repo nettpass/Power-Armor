@@ -43,6 +43,8 @@ public class PowerArmor {
 
     public PowerArmor(IEventBus modBus, ModContainer container) {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(com.netpass.powerarmor.event.PAEvents.INSTANCE);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(new com.netpass.powerarmor.discovery.AbandonedSuits());
+        com.netpass.powerarmor.discovery.FrameLoot.TYPES.register(modBus);
         PASounds.SOUNDS.register(modBus);
         PADataComponents.COMPONENTS.register(modBus);
         // Сериализатор обязан попасть в реестр до создания первой сущности:

@@ -1,4 +1,5 @@
 {
+  "message.powerarmor.remove_armor": "Remove this equipment before boarding — %s",
   "itemGroup.powerarmor": "Power Armor",
   "item.powerarmor.power_armor_frame": "T-60 Power Armor Frame",
   "item.powerarmor.power_cell": "Power Cell",

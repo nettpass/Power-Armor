@@ -62,8 +62,6 @@ public final class SuitAttributes {
                 AttributeModifier.Operation.ADD_VALUE);
         add(player, Attributes.KNOCKBACK_RESISTANCE, "suit_knockback",
                 Math.min(1.0, settings.knockbackResistance()), AttributeModifier.Operation.ADD_VALUE);
-        // Костюм даёт шаг в 1.1 блока: пороги и уступы он переступает без
-        // прыжка, зато игрок не «плывёт» вверх по стене.
         add(player, Attributes.STEP_HEIGHT, "suit_step",
                 Math.max(0.0, settings.stepHeight() - Attributes.STEP_HEIGHT.value().getDefaultValue()),
                 AttributeModifier.Operation.ADD_VALUE);
@@ -83,10 +81,22 @@ public final class SuitAttributes {
                 continue;
             }
             for (String name : new String[]{"suit_speed", "suit_attack", "suit_toughness", "suit_knockback",
-                    "suit_step", "suit_jump", "suit_safe_fall", "suit_swim"}) {
+                    "suit_step", "suit_jump", "suit_safe_fall", "suit_swim", "suit_sprint"}) {
                 instance.removeModifier(id(name));
             }
         }
+    }
+
+    public static void updateSprint(Player player, ArmorSettings settings, boolean powered) {
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) return;
+        var key = id("suit_sprint");
+        var current = speed.getModifier(key);
+        double amount = powered && settings.enabled() && player.isSprinting() ? settings.sprintMultiplier() - 1.0 : 0;
+        if (current != null && current.amount() == amount) return;
+        if (current != null) speed.removeModifier(key);
+        if (amount != 0) speed.addTransientModifier(new AttributeModifier(key, amount,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     }
 
     private static void add(Player player, Holder<Attribute> attribute, String name, double amount,

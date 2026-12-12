@@ -97,16 +97,18 @@ public record SuitState(int energy, int durability, int maxDurability) {
         return withEnergy(Math.min(capacity, energy + Math.max(0, amount)));
     }
 
-    /**
-     * Читает состояние из стека предмета, подставляя значения по умолчанию.
-     *
-     * @param stack    предмет
-     * @param capacity ёмкость батареи из конфигурации
-     */
-    public static SuitState of(ItemStack stack, int capacity) {
+    /** Сохраняет долю прочности и абсолютный заряд при смене профиля. */
+    public SuitState fit(com.netpass.powerarmor.config.ArmorSettings settings) {
+        int max = settings.maxDurability();
+        int remaining = durability <= 0 ? 0 : Math.max(1,
+                (int) Math.round((double) durability * max / Math.max(1, maxDurability)));
+        return new SuitState(Mth.clamp(energy, 0, settings.maxBattery()), Math.min(max, remaining), max);
+    }
+
+    public static SuitState of(ItemStack stack, com.netpass.powerarmor.config.ArmorSettings settings) {
         SuitState stored = stack.getOrDefault(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE,
-                fresh(capacity, 1000));
-        return stored.withMaxDurability(1000).withEnergy(Math.min(stored.energy(), capacity));
+                fresh(settings.maxBattery(), settings.maxDurability()));
+        return stored.fit(settings);
     }
 
     /** {@return строка заряда для подсказки} */

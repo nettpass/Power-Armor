@@ -46,7 +46,7 @@ public final class PowerArmorScreen extends AbstractContainerScreen<PowerArmorMe
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null) {
             var state = this.menu.state(player);
-            int capacity = com.netpass.powerarmor.config.ArmorSettings.get().maxBattery();
+            int capacity = this.menu.capacity(player);
             float energy = state.energyFraction(capacity);
             graphics.fill(x + 24, y + 60, x + 152, y + 66, 0xFF000000);
             graphics.fill(x + 25, y + 61, x + 25 + Math.round(126 * energy), y + 65, 0xFFB9FF8A);

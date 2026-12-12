@@ -210,6 +210,16 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                 0F, SERVICE_TICKS / 20F);
     }
 
+    private boolean equipmentBlocked;
+
+    public boolean equipmentBlocked() {
+        return equipmentBlocked;
+    }
+
+    public void setEquipmentBlocked(boolean blocked) {
+        equipmentBlocked = blocked;
+    }
+
     public boolean isT45() {
         return getType() == com.netpass.powerarmor.registry.PAEntities.T45.get();
     }
@@ -275,7 +285,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
                     SoundSource.BLOCKS, 0.8F, 0.78F);
         }
         if (remaining > 0) return;
-        var settings = ArmorSettings.get();
+        var settings = ArmorSettings.forModel(isT45());
         var item = pendingFusionCore ? PAItems.FUSION_CORE.get() : PAItems.POWER_CELL.get();
         setSuitState(item.apply(getSuitState(), settings, settings.maxBattery()));
         entityData.set(SERVICE_END, -1L);
@@ -495,7 +505,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
     protected void readAdditionalSaveData(CompoundTag tag) {
         setSuitState(new SuitState(tag.getInt("Energy"),
                 tag.contains("Durability") ? tag.getInt("Durability") : 1000,
-                tag.contains("MaxDurability") ? tag.getInt("MaxDurability") : 1000));
+                tag.contains("MaxDurability") ? tag.getInt("MaxDurability") : 1000).fit(ArmorSettings.forModel(isT45())));
         setOpen(tag.getBoolean("Open"));
         entityData.set(SERVICE_END, tag.contains("ServiceEnd") ? tag.getLong("ServiceEnd") : -1L);
         pendingFusionCore = tag.getBoolean("FusionCorePending");

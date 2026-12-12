@@ -1,4 +1,5 @@
 {
+  "message.powerarmor.remove_armor": "Снимите экипировку перед посадкой — %s",
   "itemGroup.powerarmor": "Силовая броня",
   "item.powerarmor.power_armor_frame": "Каркас силовой брони T-60",
   "item.powerarmor.power_cell": "Силовая батарея",

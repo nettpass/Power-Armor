@@ -128,6 +128,11 @@ public class PowerArmorMenu extends AbstractContainerMenu {
     }
 
     /** {@return снимок состояния костюма для интерфейса} */
+    public int capacity(Player player) {
+        var suit = resolveSuit(player.level());
+        return com.netpass.powerarmor.config.ArmorSettings.forModel(suit != null && suit.isT45()).maxBattery();
+    }
+
     public SuitState state(Player player) {
         PowerArmorEntity suit = resolveSuit(player.level());
         return suit != null ? suit.getSuitState() : SuitState.EMPTY;

@@ -1,0 +1,112 @@
+# Power Armor 1.7.0 для Minecraft 1.21.1, NeoForge 21.1.262
+# Файл игры — config/powerarmor-common.toml. Параметры мира задаются на сервере.
+# При обновлении своего файла скопируйте нужные значения в существующие разделы.
+# Одна и та же секция не должна встречаться дважды.
+
+[discovery]
+# false отключает новые находки. Уже найденная броня останется в мире.
+enabled = true
+
+# Одна строка задаёт таблицу добычи | модель | шанс от 0 до 1 | режим | ID структуры (необязательно).
+# frame — каркас среди добычи. Подходит и для вагонеток с сундуком.
+# parked — открытая броня рядом с нераскрытым сундуком, если есть место.
+# mixed — равный шанс двух вариантов. В тесной комнате выдаётся каркас.
+# Если несколько строк подходят одному контейнеру, шансы складываются по порядку до 1.0.
+# Пример для модовой структуры — "mymod:chests/bunker | t60 | 0.15 | mixed | mymod:bunker".
+rules = [
+    "minecraft:chests/simple_dungeon | t45 | 0.08 | mixed",
+    "minecraft:chests/abandoned_mineshaft | t45 | 0.04 | frame",
+    "minecraft:chests/stronghold_corridor | t45 | 0.12 | mixed | minecraft:stronghold",
+    "minecraft:chests/ancient_city | t60 | 0.04 | mixed | minecraft:ancient_city",
+    "minecraft:chests/bastion_treasure | t60 | 0.12 | mixed | minecraft:bastion_remnant"
+]
+
+[boarding]
+# При true несовместимая экипировка блокирует посадку. Вещи остаются на игроке.
+restrict_armor = true
+# Разрешить отдельные предметы можно по ID или тегу.
+# Пример для ботинок и всех шлемов — allowed_items = ["minecraft:leather_boots", "#minecraft:head_armor"]
+allowed_items = []
+
+[general]
+enabled = true
+# При true параметры из [t45] и [t60] имеют приоритет над одноимёнными общими параметрами.
+# При false используются общие значения и 1000 единиц прочности.
+model_profiles = true
+max_battery = 600
+battery_per_second_idle = 0.05
+battery_per_second_moving = 0.15
+battery_per_block = 0.02
+battery_per_jump = 0.5
+# Батарея по умолчанию восполняет четверть заряда.
+# Положительное целое cell_refill_amount заменяет долю фиксированным количеством.
+cell_refill_fraction = 0.25
+cell_refill_amount = 0
+allow_repair = true
+
+[t45]
+max_battery = 600
+max_durability = 1500
+damage_reduction = 0.45
+knockback_resistance = 0.85
+speed_multiplier = 1.0
+shield = 0.85
+unpowered_shield = 0.40
+
+[t45.found]
+# Доли ёмкости и прочности только для найденной брони. Минимум 1 единица прочности.
+min_charge = 0.0
+max_charge = 0.35
+min_condition = 0.15
+max_condition = 0.70
+
+[t60]
+max_battery = 1000
+max_durability = 2500
+damage_reduction = 0.65
+knockback_resistance = 1.0
+speed_multiplier = 1.10
+shield = 0.98
+unpowered_shield = 0.65
+
+[t60.found]
+min_charge = 0.0
+max_charge = 0.35
+min_condition = 0.15
+max_condition = 0.70
+
+[protection]
+armor_toughness = 8.0
+knockback_resistance = 0.9
+damage_reduction = 0.25
+fall_damage_multiplier = 0.25
+explosion_resistance = 0.5
+projectile_resistance = 0.3
+melee_resistance = 0.2
+
+[movement]
+speed_multiplier = 1.15
+# Дополнительный множитель скорости при спринте с питанием.
+sprint_multiplier = 1.0
+jump_boost = 0.2
+swim_multiplier = 0.6
+step_height = 1.0
+fall_reduction = 0.5
+attack_speed_multiplier = 0.8
+
+[radiation]
+# Действует на радиационный урон и на поступающую дозу FalloutZone 1.0.0.
+enabled = true
+# При false даже разряженная броня даёт полную защиту своего профиля.
+requires_power = true
+shield = 0.85
+unpowered_shield = 0.0
+
+[client]
+show_battery_hud = true
+hud_x = 0
+hud_y = 0
+low_power_warning = true
+low_power_threshold = 0.15
+hide_player_model = true
+show_arms_in_first_person = true

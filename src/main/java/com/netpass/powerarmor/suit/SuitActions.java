@@ -168,7 +168,7 @@ public final class SuitActions {
                     .withStyle(ChatFormatting.GRAY), true);
             return false;
         }
-        ArmorSettings settings = ArmorSettings.get();
+        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
         if (!settings.enabled() || suit.getSuitState().durability() <= 0) return false;
         if (!suit.atRearSocket(player)) {
             player.displayClientMessage(Component.translatable("message.powerarmor.board_from_rear"), true);
@@ -184,6 +184,11 @@ public final class SuitActions {
             player.displayClientMessage(Component.translatable("message.powerarmor.opened"), true);
             return true;
         }
+        var blocked = SuitProtection.incompatibleArmor(player);
+        if (!blocked.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.powerarmor.remove_armor", blocked.getHoverName()), true);
+            return false;
+        }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
                 PlayerSuitLink.of(suit.getUUID(), suit.getSuitState().energy(), settings.maxBattery(), suit.isT45()));
         suit.startBoarding(player, true);
@@ -193,8 +198,8 @@ public final class SuitActions {
 
     /** Разворачивает костюм из каркаса прямо вокруг игрока. */
     private static boolean enterFromFrame(ServerPlayer player, ServerLevel level, ItemStack frame) {
-        ArmorSettings settings = ArmorSettings.get();
-        SuitState state = SuitState.of(frame, settings.maxBattery());
+        ArmorSettings settings = ArmorSettings.forFrame(frame);
+        SuitState state = SuitState.of(frame, settings);
         if (state.durability() <= 0) {
             player.displayClientMessage(Component.translatable("message.powerarmor.broken_frame")
                     .withStyle(ChatFormatting.DARK_RED), true);
@@ -275,7 +280,7 @@ public final class SuitActions {
         Vec3 feet = entered ? suit.position() : suit.boardingFeet(0);
         pilot.connection.teleport(feet.x, feet.y, feet.z, suit.getYRot(), 0);
         if (entered) {
-            SuitAttributes.apply(pilot, ArmorSettings.get(), suit.getSuitState(), true);
+            SuitAttributes.apply(pilot, ArmorSettings.forModel(suit.isT45()), suit.getSuitState(), true);
         } else {
             release(pilot, suit);
         }
@@ -285,6 +290,7 @@ public final class SuitActions {
     public static void release(ServerPlayer pilot, PowerArmorEntity suit) {
         suit.endBoarding();
         suit.setPilot(null);
+        suit.setEquipmentBlocked(false);
         suit.setOpen(true);
         SuitAttributes.clear(pilot);
         SuitPowerTick.forget(pilot.getUUID());
@@ -309,7 +315,7 @@ public final class SuitActions {
             player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
             return false;
         }
-        ArmorSettings settings = ArmorSettings.get();
+        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
         int capacity = settings.maxBattery();
         SuitState before = suit.getSuitState();
         SuitState after = powerCell.apply(before, settings, capacity);
@@ -342,7 +348,7 @@ public final class SuitActions {
         }
         ItemStack frame = findFrame(player);
         if (frame != null) {
-            SuitState before = SuitState.of(frame, settings.maxBattery());
+            SuitState before = SuitState.of(frame, ArmorSettings.forFrame(frame));
             if (before.durability() >= before.maxDurability()) {
                 player.displayClientMessage(Component.translatable("message.powerarmor.repair_full")
                         .withStyle(ChatFormatting.GRAY), true);

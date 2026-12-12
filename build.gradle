@@ -39,6 +39,7 @@ neoForge {
             if (project.hasProperty('clientTest')) {
                 gameDirectory = file('build/client-test')
                 if (project.hasProperty('captureMotion')) programArguments.addAll('--width', '1280', '--height', '720')
+                systemProperty 'powerarmor.expectFallout', project.hasProperty('expectFallout').toString()
                 systemProperty 'powerarmor.testT45', project.hasProperty('testT45').toString()
                 systemProperty 'powerarmor.captureMotion', project.hasProperty('captureMotion').toString()
             }

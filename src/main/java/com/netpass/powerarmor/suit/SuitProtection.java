@@ -1,6 +1,11 @@
 package com.netpass.powerarmor.suit;
 
 import com.netpass.powerarmor.config.ArmorSettings;
+import com.netpass.powerarmor.config.PowerArmorConfig;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -12,13 +17,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Защита костюма: снижение урона, износ и блокировка обычной брони.
- *
- * <p>Ванильная броня внутри костюма не работает — в Fallout вы не наденете
- * стальную кирасу поверх T-60. Зато костюм сам по себе даёт серьёзное
- * сопротивление и теряет прочность при сильных ударах.
- */
+/** Damage, exposure and equipment restrictions for a worn suit. */
 public final class SuitProtection {
 
     /** Урон, ниже которого костюм не изнашивается (мелочь вроде падения с табуретки). */
@@ -41,15 +40,12 @@ public final class SuitProtection {
      * @return урон после всех снижений
      */
     public static float mitigate(ServerPlayer player, PowerArmorEntity suit, DamageSource source, float amount) {
-        ArmorSettings settings = ArmorSettings.get();
+        ArmorSettings settings = ArmorSettings.forModel(suit.isT45());
         if (!settings.enabled()) {
             return amount;
         }
         if (source.is(RADIATION)) {
-            if (!settings.radiationEnabled()) return amount;
-            double shield = suit.isPowered() || !settings.radiationRequiresPower()
-                    ? settings.radiationShield() : settings.unpoweredShield();
-            return amount * (float) (1.0 - shield);
+            return amount * (float) (1.0 - shielding(suit, settings));
         }
         if (source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) return amount;
         float result = amount;
@@ -102,27 +98,38 @@ public final class SuitProtection {
                 .translatable("message.powerarmor.broken").withStyle(net.minecraft.ChatFormatting.DARK_RED), true);
     }
 
-    /**
-     * Прячет надетую обычную броню на время, пока игрок в костюме.
-     *
-     * <p>Стопки сохраняются в самом игроке и возвращаются при выходе, поэтому
-     * ничего не теряется. Пустые слоты остаются пустыми.
-     *
-     * @param player игрок
-     * @param strip  true — снять и спрятать, false — вернуть
-     */
-    public static void setArmorHidden(ServerPlayer player, boolean strip) {
-        if (strip) {
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                    EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-                ItemStack worn = player.getItemBySlot(slot);
-                if (!worn.isEmpty()) {
-                    player.getInventory().armor.set(slot.getIndex(), ItemStack.EMPTY);
-                    if (!player.getInventory().add(worn)) {
-                        player.drop(worn, false);
-                    }
-                }
-            }
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+
+    public static ItemStack incompatibleArmor(ServerPlayer player) {
+        if (!PowerArmorConfig.RESTRICT_ARMOR.get()) return ItemStack.EMPTY;
+        for (var slot : ARMOR_SLOTS) {
+            var stack = player.getItemBySlot(slot);
+            if (!stack.isEmpty() && !allowed(stack)) return stack;
         }
+        return ItemStack.EMPTY;
+    }
+
+    private static boolean allowed(ItemStack stack) {
+        for (String rule : PowerArmorConfig.UNDER_ARMOR.get()) {
+            boolean tag = rule.startsWith("#");
+            ResourceLocation id = ResourceLocation.tryParse(tag ? rule.substring(1) : rule);
+            if (id != null && (tag ? stack.is(TagKey.create(Registries.ITEM, id))
+                    : BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(id))) return true;
+        }
+        return false;
+    }
+
+    private static double shielding(PowerArmorEntity suit, ArmorSettings settings) {
+        if (!settings.enabled() || !settings.radiationEnabled()) return 0;
+        return suit.isPowered() || !settings.radiationRequiresPower()
+                ? settings.radiationShield() : settings.unpoweredShield();
+    }
+
+    public static double exposureShield(ServerPlayer player) {
+        var suit = SuitActions.currentSuit(player);
+        if (suit == null || suit.transitioning() || !incompatibleArmor(player).isEmpty()) return 0;
+        return shielding(suit, ArmorSettings.forModel(suit.isT45()));
     }
 }

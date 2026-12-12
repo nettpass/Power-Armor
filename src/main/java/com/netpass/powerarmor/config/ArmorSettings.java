@@ -12,6 +12,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public record ArmorSettings(
         boolean enabled,
         int maxBattery,
+        int maxDurability,
         double batteryIdle,
         double batteryMoving,
         double batteryPerBlock,
@@ -52,7 +53,7 @@ public record ArmorSettings(
 
     /** Значения на случай, если конфиг ещё не загружен. */
     public static final ArmorSettings DEFAULT = new ArmorSettings(
-            true, 600, 0.05, 0.15, 0.02, 0.5, 0.25, 0, true,
+            true, 600, 1000, 0.05, 0.15, 0.02, 0.5, 0.25, 0, true,
             8.0, 0.9, 0.25, 0.25, 0.5, 0.3, 0.2,
             1.15, 1.0, 0.2, 0.6, 1.0, 0.5, 0.8,
             true, 0.85, true, 0.0,
@@ -67,13 +68,24 @@ public record ArmorSettings(
      * каждый раз, поэтому перезагрузка конфига подхватывается без событий.
      */
     public static ArmorSettings get() {
+        return forModel(false);
+    }
+
+    public static ArmorSettings forFrame(net.minecraft.world.item.ItemStack stack) {
+        return forModel(stack.is(com.netpass.powerarmor.registry.PAItems.T45_FRAME.get()));
+    }
+
+    public static ArmorSettings forModel(boolean t45) {
         ModConfigSpec spec = PowerArmorConfig.SPEC;
         if (spec == null || !spec.isLoaded()) {
             return cached != null ? cached : DEFAULT;
         }
+        PowerArmorConfig.Profile model = PowerArmorConfig.MODEL_PROFILES.get()
+                ? (t45 ? PowerArmorConfig.T45 : PowerArmorConfig.T60) : null;
         return new ArmorSettings(
                 PowerArmorConfig.ENABLED.get(),
-                PowerArmorConfig.MAX_BATTERY.get(),
+                model != null ? model.battery.get() : PowerArmorConfig.MAX_BATTERY.get(),
+                model != null ? model.durability.get() : 1000,
                 PowerArmorConfig.BATTERY_PER_SECOND_IDLE.get(),
                 PowerArmorConfig.BATTERY_PER_SECOND_MOVING.get(),
                 PowerArmorConfig.BATTERY_PER_BLOCK.get(),
@@ -83,14 +95,14 @@ public record ArmorSettings(
                 PowerArmorConfig.ALLOW_REPAIR.get(),
 
                 PowerArmorConfig.ARMOR_TOUGHNESS.get(),
-                PowerArmorConfig.ARMOR_KNOCKBACK_RESISTANCE.get(),
-                PowerArmorConfig.DAMAGE_REDUCTION.get(),
+                model != null ? model.knockback.get() : PowerArmorConfig.ARMOR_KNOCKBACK_RESISTANCE.get(),
+                model != null ? model.reduction.get() : PowerArmorConfig.DAMAGE_REDUCTION.get(),
                 PowerArmorConfig.FALL_DAMAGE_MULTIPLIER.get(),
                 PowerArmorConfig.EXPLOSION_RESISTANCE.get(),
                 PowerArmorConfig.PROJECTILE_RESISTANCE.get(),
                 PowerArmorConfig.MELEE_RESISTANCE.get(),
 
-                PowerArmorConfig.MOVEMENT_SPEED_MULTIPLIER.get(),
+                model != null ? model.speed.get() : PowerArmorConfig.MOVEMENT_SPEED_MULTIPLIER.get(),
                 PowerArmorConfig.SPRINT_MULTIPLIER.get(),
                 PowerArmorConfig.JUMP_BOOST.get(),
                 PowerArmorConfig.SWIM_MULTIPLIER.get(),
@@ -99,9 +111,9 @@ public record ArmorSettings(
                 PowerArmorConfig.ATTACK_SPEED_MULTIPLIER.get(),
 
                 PowerArmorConfig.RADIATION_ENABLED.get(),
-                PowerArmorConfig.RADIATION_SHIELD.get(),
+                model != null ? model.shield.get() : PowerArmorConfig.RADIATION_SHIELD.get(),
                 PowerArmorConfig.RADIATION_REQUIRES_POWER.get(),
-                PowerArmorConfig.RADIATION_UNPOWERED_SHIELD.get(),
+                model != null ? model.passive.get() : PowerArmorConfig.RADIATION_UNPOWERED_SHIELD.get(),
 
                 PowerArmorConfig.SHOW_BATTERY_HUD.get(),
                 PowerArmorConfig.HUD_X.get(),
