@@ -22,7 +22,7 @@ public final class PANetwork {
     /** Регистрирует пакеты. */
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("6");
+        var registrar = event.registrar("7");
         registrar.playToClient(ModelPayload.TYPE, ModelPayload.CODEC,
                 (payload, context) -> com.netpass.powerarmor.suit.ModelStyle.setTall(payload.tall()));
         registrar.playToServer(SuitActionPayload.TYPE, SuitActionPayload.STREAM_CODEC,

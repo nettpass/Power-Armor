@@ -172,9 +172,16 @@ public final class FlightScenario {
             case 300 -> {
                 check(feet.distanceTo(local) > .8 && DeckMotion.aboard(p), "walked across moving deck");
                 local=feet;
-                check(SuitActions.exitSuit(p),"exit underway");
+                suit.setSuitState(suit.getSuitState().withEnergy(1));
+                for (int i=0;i<2;i++) com.netpass.powerarmor.suit.SuitPowerTick.onJump(p,suit);
+                check(suit.depleted() && com.netpass.powerarmor.suit.SuitAttributes.locked(p),
+                        "depletion locks movement with core installed");
             }
-            case 380 -> {
+            case 330 -> {
+                check(feet.distanceTo(local) < .20 && DeckMotion.aboard(p), "locked pilot travels with deck");
+                check(SuitActions.exitSuit(p),"exit underway while locked");
+            }
+            case 410 -> {
                 check(!suit.isOccupied() && suit.isOpen() && p.distanceTo(suit)<2.6 && DeckMotion.aboard(suit),
                         "parked beside pilot after exit");
                 check(feet.distanceTo(local)<.65, "no drift on deck");
@@ -185,20 +192,20 @@ public final class FlightScenario {
                             .distanceTo(expected)<.25, "stable parked " + other.series());
                     x+=2;
                 }
-                suit.setSuitState(suit.getSuitState().withEnergy(0));
+                check(suit.depleted(), "spent core stayed in suit");
                 p.setShiftKeyDown(true);
                 suit.interact(p,InteractionHand.MAIN_HAND);
                 p.setShiftKeyDown(false);
             }
-            case 405 -> {
+            case 435 -> {
                 check(!suit.isOpen(), "closed after flight");
                 p.setShiftKeyDown(true);
                 suit.interact(p,InteractionHand.MAIN_HAND);
                 p.setShiftKeyDown(false);
                 check(suit.removing(), "extract on deck");
             }
-            case 450, 480 -> {
-                if (ticks == 450) {
+            case 480, 510 -> {
+                if (ticks == 480) {
                     PowerArmor.LOGGER.info("FLIGHT extraction complete installed={} distance={} spent={}", suit.coreInstalled(),
                             p.distanceTo(suit), p.getInventory().countItem(PAItems.DEPLETED_CORE.get()));
                     check(!suit.coreInstalled() && p.getInventory().countItem(PAItems.DEPLETED_CORE.get())==1,
@@ -211,12 +218,12 @@ public final class FlightScenario {
                 suit.interact(p, InteractionHand.MAIN_HAND);
                 check(suit.servicing(), "battery servicing underway");
             }
-            case 500 -> {
+            case 530 -> {
                 check(suit.isPowered() && !suit.servicing(), "battery installed and locked");
                 for (int x=-1;x<=1;x++) for (int z=-1;z<=1;z++)
                     p.level().removeBlock(center.offset(x+(int)Math.round(local.x),0,z+(int)Math.round(local.z)),false);
             }
-            case 533 -> {
+            case 563 -> {
                 check(suit.getY() < -55 && !DeckMotion.aboard(suit), "gravity after deck removed");
             }
         }
@@ -244,16 +251,25 @@ public final class FlightScenario {
         server(mc, FlightScenario::serverTick);
         if (ticks >= 276 && ticks <= 283) mc.options.keyRight.setDown(true);
         if (ticks == 284) mc.options.keyRight.setDown(false);
+        if (ticks >= 307 && ticks < 328) {
+            mc.options.keyUp.setDown(true);
+            mc.options.keyJump.setDown(true);
+        }
+        if (ticks == 328) {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyJump.setDown(false);
+            check(com.netpass.powerarmor.suit.SuitAttributes.locked(mc.player), "locked pilot input on deck");
+        }
         if (ticks == 110) mc.options.hideGui=true;
-        if (ticks == 140 || ticks == 200 || ticks == 350 || ticks == 420) {
+        if (ticks == 140 || ticks == 200 || ticks == 380 || ticks == 450) {
             var frame = (PowerArmorEntity)mc.level.getEntity(suit.getId());
             check(frame != null && frame.onDeck(), "client receives local anchor at " + ticks);
             check(frame.distanceTo(mc.player) < 3.2, "client pilot stays with deck at " + ticks);
         }
-        if (ticks == 383) mc.options.hideGui=false;
-        if (ticks == 100 || ticks == 145 || ticks == 201 || ticks == 350 || ticks == 380 || ticks == 420)
+        if (ticks == 413) mc.options.hideGui=false;
+        if (ticks == 100 || ticks == 145 || ticks == 201 || ticks == 380 || ticks == 410 || ticks == 450)
             screenshot(mc,"flight-"+ticks);
-        if (ticks == 535) {
+        if (ticks == 565) {
             PowerArmor.LOGGER.info("FLIGHT SCENARIO PASSED");
             mc.stop();
         }

@@ -3,6 +3,7 @@ package com.netpass.powerarmor.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.suit.PlayerSuitLink;
+import com.netpass.powerarmor.suit.SuitAttributes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -100,6 +101,15 @@ public final class SuitHud {
         }
         String label = link.coreInstalled() ? "⚡ " + com.netpass.powerarmor.suit.SuitState.chargePercent(fraction) + "%"
                 : net.minecraft.network.chat.Component.translatable("hud.powerarmor.no_core").getString();
+        if (link.energy() == 0) {
+            var mode = SuitAttributes.locked(player)
+                    ? net.minecraft.network.chat.Component.translatable("hud.powerarmor.locked",
+                            PAKeys.TOGGLE_SUIT.getTranslatedKeyMessage())
+                    : SuitAttributes.emergencyFactor(player) < 1
+                    ? net.minecraft.network.chat.Component.translatable("hud.powerarmor.emergency",
+                            Math.round(SuitAttributes.emergencyFactor(player) * 100)) : null;
+            if (mode != null) graphics.drawString(minecraft.font, mode, x, y - 21, 0xFFFFBD75, true);
+        }
         graphics.drawString(minecraft.font, label,
                 x, y - 10, low ? 0xFFFF6A4A : 0xFFD8F0C0, true);
     }

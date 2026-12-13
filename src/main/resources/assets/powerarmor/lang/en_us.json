@@ -77,5 +77,7 @@
   "hud.powerarmor.extract_rear": "%2$s + %1$s · Remove depleted core",
   "hud.powerarmor.no_core": "No battery",
   "message.powerarmor.empty_socket": "Empty socket · Insert a battery",
-  "message.powerarmor.still_charged": "Only a fully depleted core can be removed"
+  "message.powerarmor.still_charged": "Only a fully depleted core can be removed",
+  "hud.powerarmor.locked": "Movement locked · %s to exit",
+  "hud.powerarmor.emergency": "Emergency speed · %s%%"
 }

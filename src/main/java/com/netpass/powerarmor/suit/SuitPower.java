@@ -42,6 +42,8 @@ public final class SuitPower {
         if (!isWearing(player) || !settings.enabled()) {
             return 1.0;
         }
-        return isDepleted(player) ? Math.min(1.0, settings.speedMultiplier()) : settings.speedMultiplier();
+        if (!isDepleted(player)) return settings.speedMultiplier();
+        if (SuitAttributes.locked(player)) return 0.0;
+        return Math.min(1.0, settings.speedMultiplier()) * SuitAttributes.emergencyFactor(player);
     }
 }

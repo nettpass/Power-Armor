@@ -38,6 +38,8 @@ public final class PowerArmorConfig {
     // ---------------------------------------------------------------
     // Скорость
     // ---------------------------------------------------------------
+    public static final ModConfigSpec.ConfigValue<String> UNPOWERED_MODE;
+    public static final ModConfigSpec.DoubleValue EMERGENCY_SPEED;
     public static final ModConfigSpec.DoubleValue MOVEMENT_SPEED_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue SPRINT_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue JUMP_BOOST;
@@ -161,6 +163,13 @@ public final class PowerArmorConfig {
         b.pop();
 
         b.comment("Передвижение и скорость атаки. Множитель 1.0 сохраняет исходную скорость.").push("movement");
+        UNPOWERED_MODE = b.comment("Режим при 0% заряда и без батареи. Вход и выход доступны при любом режиме.",
+                        "locked — нельзя двигаться своим ходом и прыгать. Падение и движение палубы сохраняются.",
+                        "emergency — аварийный ход со скоростью emergency_speed. classic — прежнее поведение.")
+                .define("unpowered_mode", "locked", value -> "locked".equals(value)
+                        || "emergency".equals(value) || "classic".equals(value));
+        EMERGENCY_SPEED = b.comment("Доля скорости режима classic при аварийном ходе. 0.25 соответствует 25%.")
+                .defineInRange("emergency_speed", 0.25, 0.05, 0.5);
         MOVEMENT_SPEED_MULTIPLIER = b
                 .comment("Множитель скорости ходьбы при model_profiles = false.")
                 .defineInRange("speed_multiplier", 1.15, 0.2, 4.0);

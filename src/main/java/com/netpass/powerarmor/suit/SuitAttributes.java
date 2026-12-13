@@ -2,6 +2,7 @@ package com.netpass.powerarmor.suit;
 
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.config.ArmorSettings;
+import com.netpass.powerarmor.config.PowerArmorConfig;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -49,10 +50,17 @@ public final class SuitAttributes {
         }
         boolean powered = state.powered();
 
-        double speed = settings.speedMultiplier();
-        if (!powered) {
-            // Разряженный костюм тяжелее: скорость не выше обычной.
-            speed = Math.min(1.0, speed);
+        double speed = powered ? settings.speedMultiplier() : Math.min(1.0, settings.speedMultiplier());
+        // Movement speed is synchronized by Minecraft. The modifiers also tell
+        // the local pilot which controls are active, including after /powerarmor reload.
+        String mode = powered ? "powered" : PowerArmorConfig.UNPOWERED_MODE.get();
+        if ("locked".equals(mode)) {
+            player.setSprinting(false);
+            add(player, Attributes.MOVEMENT_SPEED, "suit_locked", -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            add(player, Attributes.JUMP_STRENGTH, "suit_locked", -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        } else if ("emergency".equals(mode)) {
+            add(player, Attributes.MOVEMENT_SPEED, "suit_emergency", PowerArmorConfig.EMERGENCY_SPEED.get() - 1,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         }
         add(player, Attributes.MOVEMENT_SPEED, "suit_speed", speed - 1.0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -65,8 +73,9 @@ public final class SuitAttributes {
         add(player, Attributes.STEP_HEIGHT, "suit_step",
                 Math.max(0.0, settings.stepHeight() - Attributes.STEP_HEIGHT.value().getDefaultValue()),
                 AttributeModifier.Operation.ADD_VALUE);
-        add(player, Attributes.JUMP_STRENGTH, "suit_jump", settings.jumpBoost(),
-                AttributeModifier.Operation.ADD_VALUE);
+        if (powered || "classic".equals(mode))
+            add(player, Attributes.JUMP_STRENGTH, "suit_jump", settings.jumpBoost(),
+                    AttributeModifier.Operation.ADD_VALUE);
         add(player, Attributes.SAFE_FALL_DISTANCE, "suit_safe_fall", settings.fallReduction() * 10.0,
                 AttributeModifier.Operation.ADD_VALUE);
         add(player, Attributes.WATER_MOVEMENT_EFFICIENCY, "suit_swim",
@@ -81,15 +90,27 @@ public final class SuitAttributes {
                 continue;
             }
             for (String name : new String[]{"suit_speed", "suit_attack", "suit_toughness", "suit_knockback",
-                    "suit_step", "suit_jump", "suit_safe_fall", "suit_swim", "suit_sprint"}) {
+                    "suit_step", "suit_jump", "suit_safe_fall", "suit_swim", "suit_sprint", "suit_locked", "suit_emergency"}) {
                 instance.removeModifier(id(name));
             }
         }
     }
 
+    public static boolean locked(Player player) {
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        return speed != null && speed.getModifier(id("suit_locked")) != null;
+    }
+
+    public static double emergencyFactor(Player player) {
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        var modifier = speed == null ? null : speed.getModifier(id("suit_emergency"));
+        return modifier == null ? 1.0 : 1.0 + modifier.amount();
+    }
+
     public static void updateSprint(Player player, ArmorSettings settings, boolean powered) {
         var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null) return;
+        if (!powered && locked(player) && player.isSprinting()) player.setSprinting(false);
         var key = id("suit_sprint");
         var current = speed.getModifier(key);
         double amount = powered && settings.enabled() && player.isSprinting() ? settings.sprintMultiplier() - 1.0 : 0;

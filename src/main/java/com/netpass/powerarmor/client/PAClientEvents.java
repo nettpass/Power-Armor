@@ -38,6 +38,18 @@ public final class PAClientEvents {
         hatchClickHeld = true;
     }
 
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void restrictMovement(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        var player = event.getEntity();
+        if (!com.netpass.powerarmor.suit.SuitAttributes.locked(player)) return;
+        var input = event.getInput();
+        // Block propulsion, not world motion. Gravity, knockback and moving decks still act on the player.
+        input.forwardImpulse = input.leftImpulse = 0;
+        input.up = input.down = input.left = input.right = input.jumping = false;
+        if (player.getAbilities().flying) input.shiftKeyDown = false;
+        if (player.isSprinting()) player.setSprinting(false);
+    }
+
     private PAClientEvents() {
     }
 

@@ -250,12 +250,38 @@ public final class ClientScenario {
 
     private static int emptyTestTick;
     private static Vec3 emptyStart;
+    private static double emergencyTravel;
+    private static String originalMovement;
+
+    private static void movementMode(Minecraft mc, String mode) {
+        server(mc, p -> {
+            var file = mc.gameDirectory.toPath().resolve("config/powerarmor-common.toml");
+            var server = p.getServer();
+            try {
+                if (originalMovement == null) originalMovement = java.nio.file.Files.readString(file);
+                String value = mode == null ? originalMovement : originalMovement.replaceAll(
+                        "unpowered_mode = [^\\r\\n]+", "unpowered_mode = \"" + mode + "\"");
+                java.nio.file.Files.writeString(file, value);
+                int result = server.getCommands().getDispatcher().execute("powerarmor reload", server.createCommandSourceStack());
+                check(result == 1, "hot movement reload " + mode);
+            } catch (Exception error) {
+                throw new AssertionError(error);
+            }
+        });
+    }
+
 
     // Exercise the actual use key from the dismount position, not a direct call to interact().
     private static void afterDismount(Minecraft mc) {
         int t = ++emptyTestTick;
         if (t < 42) mc.options.keyShift.setDown(true);
-        if (t >= 174 && t < 193) mc.options.keyUp.setDown(true);
+        if (t >= 174 && t < 193) {
+            mc.options.keyUp.setDown(true);
+            mc.options.keyRight.setDown(true);
+            mc.options.keySprint.setDown(true);
+            mc.options.keyJump.setDown(true);
+        }
+        if (t >= 204 && t < 226 || t >= 246 && t < 268) mc.options.keyUp.setDown(true);
         switch (t) {
             case 1 -> {
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -312,25 +338,66 @@ public final class ClientScenario {
                     var suit = SuitActions.currentSuit(p);
                     check(suit != null && !suit.transitioning() && !suit.coreInstalled() && !suit.isPowered(),
                             "boarding without a battery");
-                    check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED) - .1 *
-                            Math.min(1, ArmorSettings.forModel(SERIES).speedMultiplier())) < .001, "unpowered speed");
+                    check(p.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0
+                            && p.getAttributeValue(Attributes.JUMP_STRENGTH) == 0, "locked server attributes");
                     emptyStart = p.position();
                 });
             }
             case 193 -> {
                 mc.options.keyUp.setDown(false);
+                mc.options.keyRight.setDown(false);
+                mc.options.keySprint.setDown(false);
+                mc.options.keyJump.setDown(false);
+                check(com.netpass.powerarmor.suit.SuitAttributes.locked(mc.player) && !mc.player.isSprinting(),
+                        "locked client after boarding");
                 screenshot(mc, "no-battery");
                 server(mc, p -> {
-                    check(p.distanceToSqr(emptyStart) > 1, "walked without battery");
+                    check(p.distanceToSqr(emptyStart) < .001 && p.onGround(), "walking and jumping blocked");
                     float before = p.getHealth();
                     p.invulnerableTime = 0;
                     p.hurt(p.damageSources().generic(),4);
                     check(Math.abs(before - p.getHealth() - 4*(1-ArmorSettings.forModel(SERIES).damageReduction())) < .01,
                             "damage protection without battery");
                 });
+                movementMode(mc, "emergency");
+            }
+            case 204 -> {
+                check(Math.abs(com.netpass.powerarmor.suit.SuitAttributes.emergencyFactor(mc.player)-.25)<.001,
+                        "emergency modifier synced");
+                server(mc,p -> {
+                    check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.025)<.001, "emergency speed");
+                    emptyStart=p.position();
+                });
+            }
+            case 226 -> {
+                mc.options.keyUp.setDown(false);
+                screenshot(mc, "emergency");
+                server(mc,p -> {
+                    emergencyTravel=p.position().distanceTo(emptyStart);
+                    check(emergencyTravel>.3, "emergency walking " + emergencyTravel);
+                });
+            }
+            case 236 -> movementMode(mc, "classic");
+            case 246 -> server(mc,p -> {
+                check(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1)<.001, "classic speed");
+                emptyStart=p.position();
+            });
+            case 268 -> {
+                mc.options.keyUp.setDown(false);
+                server(mc,p -> {
+                    double distance=p.position().distanceTo(emptyStart);
+                    check(distance > 3*emergencyTravel && distance < 5*emergencyTravel, "classic walking " + distance);
+                });
+            }
+            case 274 -> movementMode(mc, null);
+            case 286 -> {
+                check(com.netpass.powerarmor.suit.SuitAttributes.locked(mc.player), "live return to locked");
                 PANetwork.sendAction(SuitActionPayload.TOGGLE);
             }
-            case 270 -> mc.options.hideGui = true;
+            case 365 -> {
+                check(!com.netpass.powerarmor.suit.SuitAttributes.locked(mc.player), "unlock on exit");
+                mc.options.hideGui = true;
+            }
         }
     }
 
@@ -475,7 +542,7 @@ public final class ClientScenario {
         if (started && mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)
             throw new AssertionError("Disconnected during client scenario at tick " + ticks);
         if (!started || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
-        if (ticks == 650 && SERIES == SuitSeries.T60 && emptyTestTick < 270) {
+        if (ticks == 650 && SERIES == SuitSeries.T60 && emptyTestTick < 365) {
             afterDismount(mc);
             return;
         }
