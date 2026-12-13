@@ -2,5 +2,13 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "powerarmor:item/power_armor_frame"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "powerarmor:tab_icon": 1
+      },
+      "model": "powerarmor:item/tab_helmet"
+    }
+  ]
 }

@@ -603,6 +603,13 @@ public final class ClientScenario {
             }
         }
         switch (ticks) {
+            case 16 -> {
+                var tab = com.netpass.powerarmor.registry.PATabs.MAIN.get();
+                var icon = mc.getItemRenderer().getModel(tab.getIconItem(), mc.level, mc.player, 0);
+                var frame = mc.getItemRenderer().getModel(new ItemStack(PAItems.frame(SuitSeries.T60)), mc.level, mc.player, 0);
+                check(icon.getParticleIcon().contents().name().equals(PowerArmor.id("item/tab_helmet")), "tab helmet texture");
+                check(frame.getParticleIcon().contents().name().equals(PowerArmor.id("item/power_armor_frame")), "normal T60 frame");
+            }
             case 20 -> server(mc, p -> {
                 var level = p.serverLevel();
                 var ops = net.minecraft.nbt.NbtOps.INSTANCE;

@@ -10,6 +10,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -41,6 +44,19 @@ final class WorkshopTest {
         level.getBlockState(DOCK).useItemOn(stack,level,p,MAIN_HAND,hit(DOCK));
     }
 
+    private static ItemStack craft(ServerPlayer p, String name) {
+        var level = p.serverLevel();
+        var recipes = level.getRecipeManager();
+        var id = PowerArmor.id(name);
+        var recipe = (ShapedRecipe) recipes.byKey(id).orElseThrow().value();
+        var grid = recipe.getIngredients().stream()
+                .map(i -> i.isEmpty() ? ItemStack.EMPTY : i.getItems()[0].copy()).toList();
+        var input = CraftingInput.of(3, 3, grid);
+        var match = recipes.getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow();
+        check(match.id().equals(id), "workbench recipe " + id);
+        return match.value().assemble(input, level.registryAccess());
+    }
+
     static void run(ServerPlayer p, int tick) {
         var level = p.serverLevel();
         var dock = (Charger)level.getBlockEntity(DOCK);
@@ -58,6 +74,28 @@ final class WorkshopTest {
                 check(suit.battery().equals(PARTIAL) && suit.capacity()==2500, "capacity follows installed cell");
             }
             case 6 -> p.connection.teleport(.85,-59,95.5,12,3);
+            case 7, 15, 23 -> {
+                int tier = (tick + 1) / 8;
+                var stack = craft(p, switch (tier) {
+                    case Battery.BASIC -> "power_cell";
+                    case Battery.ADVANCED -> "advanced_cell";
+                    default -> "elite_cell";
+                });
+                var empty = new Battery(tier, 0, 0, false);
+                check(stack.is(PAItems.DEPLETED_CORE.get()) && stack.getCount() == (tier == Battery.BASIC ? 2 : 1)
+                        && empty.equals(stack.get(PADataComponents.BATTERY)), "craft depleted tier " + tier);
+                useDock(p, stack);
+                check(dock.battery().equals(empty) && dock.receiveEnergy(100, false) == 100, "charge crafted tier " + tier);
+            }
+            case 12, 20, 28 -> {
+                int tier = (tick - 4) / 8;
+                var charged = dock.take();
+                check(Battery.from(charged).equals(new Battery(tier, 1, 0, false)) && dock.getEnergyStored() == 0,
+                        "first charge preserves tier " + tier);
+                p.setItemInHand(MAIN_HAND, ItemStack.EMPTY);
+                if (tier == Battery.ELITE) check(Battery.from(craft(p, "fusion_core")).equals(Battery.full(Battery.FUSION)),
+                        "crafted fusion core remains full");
+            }
             case 37 -> {
                 p.connection.teleport(.5,-59,97.5,0,0);
                 p.setShiftKeyDown(true);

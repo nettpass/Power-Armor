@@ -15,7 +15,13 @@
     }
   },
   "result": {
-    "id": "powerarmor:power_cell",
-    "count": 2
+    "id": "powerarmor:depleted_core",
+    "count": 2,
+    "components": {
+      "powerarmor:battery": {
+        "tier": 1,
+        "energy": 0
+      }
+    }
   }
 }

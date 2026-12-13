@@ -5,6 +5,10 @@ import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.client.render.PowerArmorRenderer;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import com.netpass.powerarmor.registry.PAEntities;
+import com.netpass.powerarmor.registry.PAItems;
+import com.netpass.powerarmor.registry.PATabs;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.neoforged.api.distmarker.Dist;
@@ -28,6 +32,13 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 public final class PAClientSetup {
 
     private PAClientSetup() {
+    }
+
+    @SubscribeEvent
+    public static void registerTabIcon(FMLClientSetupEvent event) {
+        // Only the tab's cached stack gets the helmet. All usable frames keep their own model.
+        event.enqueueWork(() -> ItemProperties.register(PAItems.frame(SuitSeries.T60), PowerArmor.id("tab_icon"),
+                (stack, level, player, seed) -> stack == PATabs.MAIN.get().getIconItem() ? 1F : 0F));
     }
 
     /** Регистрирует рендерер сущности. */

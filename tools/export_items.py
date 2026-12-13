@@ -1,4 +1,4 @@
-"""Build the five Java Block/Item projects and their shared, pixel-painted material atlas.
+"""Build the Java Block/Item projects and their shared, pixel-painted material atlas.
 Run with Python 3.10+. The resulting item JSONs can be opened directly in Blockbench.
 """
 from pathlib import Path
@@ -80,18 +80,25 @@ class Model:
         path.write_bytes((json.dumps(obj, separators=(',', ':'))+'\n').encode())
 
 
-def core(spent):
+def core(name, shell, trim, led, rank=0):
+    """Use the same cylindrical housing, socket and handle in every charge state."""
+    spent = name == 'depleted_core'
     m = Model()
     box, drum = m.box, m.drum
-    trim, shell, led = ('iron', 'slate', 'wine') if spent else ('brass', 'yellow', 'ivory')
     drum('graphite', 0, 3.78, 9.1)
     drum(shell, -.15, 4.02, 6.35)
     for q in [-1, 1]:
-        drum('iron', q*4.22, 4.46, 1.56)
+        drum(shell if rank else 'iron', q*4.22, 4.46, 1.56)
         drum('titanium', q*4.77, 4.56, .48)
         drum(trim, q*3.38, 4.33, .57)
         drum('ink', q*5.25, 3.63, .54)
         for s in [-1, 1]:
+            # One, two or three inlaid bars on each bevel, visible from either hand.
+            if rank:
+                angle = q*s*45
+                box('ink', s*2.86, 0, q*2.86, 2.45, 3.62, .19, angle)
+                for i in range(rank):
+                    box(led, s*2.96, (i-(rank-1)/2)*1.08, q*2.96, 1.85, .64, .16, angle)
             box('graphite', s*1.39, 0, q*3.99, .49, 6.42, .38)
             box('titanium', q*4.06, 0, s*1.24, .5, 7.11, .52)
             box('silver', s*1.24, 4.01, q*4.49, .39, .41, .26)
@@ -103,36 +110,16 @@ def core(spent):
         box(led, q*4.29, 0, 0, .18, 3.82, .51)
         box('titanium', q*2.27, 5.88, 0, .75, 1.2, 1.33)
     drum('copper', -5.77, 2.46, .61)
-    drum('rubber' if spent else 'honey', 5.68, 1.48, .65)
+    drum(led if rank else ('rubber' if spent else 'honey'), 5.68, 1.48, .65)
     box('silver', 0, 6.54, 0, 5.25, .62, 1.33)
     box('ink', 0, 6.89, 0, 2.94, .12, .49)
-    m.save('depleted_core' if spent else 'fusion_core', .60, 11, .85)
+    m.save(name, .60, 11, .85)
 
 
-def battery(name='power_cell', case='olive', trim='khaki', lamp='green', rank=1):
-    m = Model()
-    def box(material, *args):
-        m.box({'olive':case, 'khaki':trim, 'green':lamp}.get(material,material), *args)
-    box('olive', 0, -.35, 0, 7.25, 9, 5.62)
-    for q in [-1, 1]:
-        box('rubber', 0, q*4.62-.35, 0, 7.91, 1.12, 6.36)
-        box('khaki', 0, q*3.62-.35, 0, 7.65, .55, 6.04)
-        box('iron', 0, q*5.29-.35, 0, 7.52, .39, 5.98)
-        box('brass', q*1.8, 5.51, 0, 1.86, 1.53, 1.94)
-        box('honey', q*1.8, 6.34, 0, 1.52, .29, 1.58)
-        box('ink', 0, -.23, q*2.91, 3.78, 5.94, .55)
-        for i in range(5):
-            box('mint' if i == 4 else 'green', 0, -2.34+i*1.06, q*3.24, 2.76, .69, .23)
-        for s in [-1, 1]:
-            box('iron', q*3.44, -.35, s*2.57, .74, 8.31, .73)
-            box('silver', q*2.95, 4.25, s*3.24, .42, .45, .23)
-        box('glass', q*3.64, -.21, 0, .34, 6.32, 3.12)
-        for i in range(4):
-            box('graphite', q*3.94, -2.4+i*1.43, 0, .44, .55, 2.97)
-        if rank > 1:
-            for i in range(rank):
-                box(trim, q*2.55, 2.25-i*.86, -2.9, .72, .43, .31)
-    m.save(name, .57, 12, .85)
+def batteries():
+    core('power_cell', 'olive', 'khaki', 'green', 1)
+    core('advanced_cell', 'blue', 'teal', 'teal', 2)
+    core('elite_cell', 'wine', 'yellow', 'honey', 3)
 
 
 def kit():
@@ -187,10 +174,8 @@ def stand():
 
 if __name__ == '__main__':
     atlas()
-    core(False)
-    core(True)
-    battery()
-    battery('advanced_cell', 'blue', 'teal', 'teal', 2)
-    battery('elite_cell', 'wine', 'yellow', 'honey', 3)
+    core('fusion_core', 'yellow', 'brass', 'ivory')
+    core('depleted_core', 'slate', 'iron', 'wine')
+    batteries()
     kit()
     stand()
