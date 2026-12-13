@@ -15,13 +15,12 @@ public final class PowerArmorConfig {
     public static final ModConfigSpec.BooleanValue ENABLED;
     public static final ModConfigSpec.ConfigValue<String> MODEL_TYPE;
     static volatile net.neoforged.fml.config.ModConfig common;
-    public static final ModConfigSpec.IntValue MAX_BATTERY;
+    public static final ModConfigSpec.IntValue BASIC, ADVANCED, ELITE, FUSION;
+    public static final ModConfigSpec.IntValue FE_PER_UNIT, BUFFER_FE, INPUT_FE, UNITS_PER_TICK;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_SECOND_IDLE;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_SECOND_MOVING;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_BLOCK;
     public static final ModConfigSpec.DoubleValue BATTERY_PER_JUMP;
-    public static final ModConfigSpec.DoubleValue CELL_REFILL_FRACTION;
-    public static final ModConfigSpec.IntValue CELL_REFILL_AMOUNT;
     public static final ModConfigSpec.BooleanValue ALLOW_REPAIR;
 
     // ---------------------------------------------------------------
@@ -77,13 +76,13 @@ public final class PowerArmorConfig {
     }
 
     public static final class Profile {
-        final ModConfigSpec.IntValue battery, durability;
+        final ModConfigSpec.IntValue durability;
         final ModConfigSpec.DoubleValue reduction, knockback, speed, shield, passive;
         public final ModConfigSpec.DoubleValue minCharge, maxCharge, minCondition, maxCondition;
 
         Profile(ModConfigSpec.Builder b, SuitSeries series) {
-            b.comment("Характеристики модели " + series.title + ".").push(series.id);
-            battery = b.comment("Максимальный запас энергии.").defineInRange("max_battery", series.battery, 20, 100_000);
+            b.comment("━━━ " + String.format(java.util.Locale.ROOT, "%02d", 8 + series.ordinal()) + "  •  " + series.title + " ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                    "Профиль действует при model_profiles = true. Ёмкость задаётся батареей.").push(series.id);
             durability = b.comment("Максимальная прочность костюма.").defineInRange("max_durability", series.durability, 1, 1_000_000);
             reduction = b.comment("Доля поглощаемого обычного урона.").defineInRange("damage_reduction", series.reduction, 0.0, 0.95);
             knockback = b.comment("Сопротивление отбрасыванию.").defineInRange("knockback_resistance", series.knockback, 0.0, 1.0);
@@ -102,7 +101,24 @@ public final class PowerArmorConfig {
     static {
         ModConfigSpec.Builder b = new RussianBuilder();
 
-        b.comment("Общие настройки силовой брони. true — включено, false — выключено.").push("general");
+        b.comment("━━━ 01  •  Источники питания ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Ёмкость задаётся для батареи, а не для модели брони.",
+                "При снижении лимита лишний заряд теряется. Изменения применяются через /powerarmor reload.").push("batteries");
+        BASIC = b.comment("I   •  Силовая батарея. Этим типом оснащены найденные каркасы.").defineInRange("basic", 1250, 1, 1000000);
+        ADVANCED = b.comment("II  •  Усиленная батарея.").defineInRange("advanced", 2500, 1, 1000000);
+        ELITE = b.comment("III •  Высокоёмкая батарея.").defineInRange("elite", 5000, 1, 1000000);
+        FUSION = b.comment("Термоядерный элемент. Только крафт, перезарядка отключена.").defineInRange("fusion", 10000, 1, 1000000);
+        b.pop();
+        b.comment("━━━ 02  •  Зарядная станция ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Вход FE со всех сторон. В секунде 20 игровых тиков.").push("charger");
+        FE_PER_UNIT = b.comment("Расход FE на одну единицу заряда батареи.").defineInRange("fe_per_unit", 100, 1, 100000);
+        BUFFER_FE = b.comment("Запас FE. Минимальная рабочая ёмкость равна цене одной единицы заряда.").defineInRange("buffer_fe", 100000, 1, 100000000);
+        INPUT_FE = b.comment("Суммарный предел приёма FE за тик со всех сторон.").defineInRange("input_fe_per_tick", 2000, 1, 10000000);
+        UNITS_PER_TICK = b.comment("Предел заряда за тик. При 5 ед. и цене 100 FE нужно 500 FE/тик для полной скорости.").defineInRange("units_per_tick", 5, 1, 10000);
+        b.pop();
+
+        b.comment("━━━ 03  •  Общие параметры и расход энергии ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Общие настройки силовой брони. true — включено, false — выключено.").push("general");
         ENABLED = b
                 .comment("Включить силовую броню, её бонусы и расход энергии.")
                 .define("enabled", true);
@@ -112,9 +128,6 @@ public final class PowerArmorConfig {
                 .define("model_type", "tall", value -> "classic".equals(value) || "tall".equals(value));
         MODEL_PROFILES = b.comment("Использовать отдельные характеристики каждой серии. При false действуют общие значения версии 1.6.")
                 .define("model_profiles", true);
-        MAX_BATTERY = b
-                .comment("Общая ёмкость аккумулятора при model_profiles = false.")
-                .defineInRange("max_battery", 600, 20, 100_000);
         BATTERY_PER_SECOND_IDLE = b
                 .comment("Расход энергии за секунду в покое.")
                 .defineInRange("battery_per_second_idle", 0.05, 0.0, 100.0);
@@ -127,18 +140,13 @@ public final class PowerArmorConfig {
         BATTERY_PER_JUMP = b
                 .comment("Расход энергии за прыжок.")
                 .defineInRange("battery_per_jump", 0.5, 0.0, 100.0);
-        CELL_REFILL_FRACTION = b
-                .comment("Доля заряда от одной силовой батареи. Например, 0.25 даёт 25%.")
-                .defineInRange("cell_refill_fraction", 0.25, 0.0, 1.0);
-        CELL_REFILL_AMOUNT = b
-                .comment("Фиксированный заряд от батареи. При 0 используется cell_refill_fraction.")
-                .defineInRange("cell_refill_amount", 0, 0, 100_000);
         ALLOW_REPAIR = b
                 .comment("Разрешить ремонт костюма ремкомплектом.")
                 .define("allow_repair", true);
         b.pop();
 
-        b.comment("Защита. Сопротивление отдельным видам урона применяется вместе с общим снижением урона.").push("protection");
+        b.comment("━━━ 04  •  Защита от урона ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Защита. Сопротивление отдельным видам урона применяется вместе с общим снижением урона.").push("protection");
         ARMOR_TOUGHNESS = b
                 .comment("Дополнительная твёрдость брони.")
                 .defineInRange("armor_toughness", 8.0, 0.0, 40.0);
@@ -162,7 +170,8 @@ public final class PowerArmorConfig {
                 .defineInRange("melee_resistance", 0.2, 0.0, 0.95);
         b.pop();
 
-        b.comment("Передвижение и скорость атаки. Множитель 1.0 сохраняет исходную скорость.").push("movement");
+        b.comment("━━━ 05  •  Движение и работа без питания ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Передвижение и скорость атаки. Множитель 1.0 сохраняет исходную скорость.").push("movement");
         UNPOWERED_MODE = b.comment("Режим при 0% заряда и без батареи. Вход и выход доступны при любом режиме.",
                         "locked — нельзя двигаться своим ходом и прыгать. Падение и движение палубы сохраняются.",
                         "emergency — аварийный ход со скоростью emergency_speed. classic — прежнее поведение.")
@@ -193,7 +202,8 @@ public final class PowerArmorConfig {
                 .defineInRange("attack_speed_multiplier", 0.8, 0.1, 4.0);
         b.pop();
 
-        b.comment("Защита от радиационного урона и от накопления дозы в FalloutZone.").push("radiation");
+        b.comment("━━━ 06  •  Радиация и FalloutZone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Защита от радиационного урона и от накопления дозы в FalloutZone.").push("radiation");
         RADIATION_ENABLED = b
                 .comment("Включить защиту от радиации.")
                 .define("enabled", true);
@@ -208,7 +218,8 @@ public final class PowerArmorConfig {
                 .defineInRange("unpowered_shield", 0.0, 0.0, 1.0);
         b.pop();
 
-        b.comment("Отображение брони и индикатора заряда на клиенте.").push("client");
+        b.comment("━━━ 07  •  Интерфейс ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Отображение брони и индикатора заряда на клиенте.").push("client");
         SHOW_BATTERY_HUD = b
                 .comment("Показывать индикатор заряда над панелью быстрого доступа.")
                 .define("show_battery_hud", true);
@@ -233,14 +244,16 @@ public final class PowerArmorConfig {
         b.pop();
 
         for (var series : SuitSeries.values()) PROFILES.put(series, new Profile(b, series));
-        b.comment("Экипировка под силовой бронёй.").push("boarding");
+        b.comment("━━━ 13  •  Экипировка под бронёй ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Экипировка под силовой бронёй.").push("boarding");
         RESTRICT_ARMOR = b.comment("Проверять шлем, нагрудник, поножи и ботинки при посадке и во время управления.")
                 .define("restrict_armor", true);
         UNDER_ARMOR = b.comment("Разрешённые предметы по ID или тегу с префиксом #. При пустом списке освободите все четыре слота.")
                 .defineListAllowEmpty("allowed_items", java.util.List.<String>of(),
                         () -> "minecraft:leather_boots", v -> v instanceof String);
         b.pop();
-        b.comment("Находки в данжах. Одна проверка на контейнер. Шансы подходящих правил складываются по порядку до 100%.").push("discovery");
+        b.comment("━━━ 14  •  Поиск брони в данжах ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+                "Находки в данжах. Одна проверка на контейнер. Шансы подходящих правил складываются по порядку до 100%.").push("discovery");
         DISCOVERY = b.comment("Включить новые находки. Выключение сохраняет уже найденную броню.").define("enabled", true);
         RULES_VERSION = b.comment("Версия набора стандартных правил. Обновляется автоматически один раз.")
                 .defineInRange("rules_version", 1, 1, Integer.MAX_VALUE);

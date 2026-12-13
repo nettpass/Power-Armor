@@ -33,13 +33,18 @@ public final class ConfigReload {
 
     @SubscribeEvent
     public void start(ServerAboutToStartEvent event) {
-        ModelStyle.setTall("tall".equals(PowerArmorConfig.MODEL_TYPE.get()));
+        settings().apply();
+    }
+
+    private static ModelPayload settings() {
+        return new ModelPayload("tall".equals(PowerArmorConfig.MODEL_TYPE.get()), PowerArmorConfig.BASIC.get(),
+                PowerArmorConfig.ADVANCED.get(), PowerArmorConfig.ELITE.get(), PowerArmorConfig.FUSION.get());
     }
 
     @SubscribeEvent
     public void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player)
-            PacketDistributor.sendToPlayer(player, new ModelPayload(ModelStyle.tall()));
+            PacketDistributor.sendToPlayer(player, settings());
     }
 
     // NeoForge may reload COMMON on a file watcher thread, outside a running world.
@@ -78,19 +83,19 @@ public final class ConfigReload {
 
     private static void apply(MinecraftServer server) {
         if (server != ServerLifecycleHooks.getCurrentServer() || server.isStopped()) return;
-        boolean tall = "tall".equals(PowerArmorConfig.MODEL_TYPE.get());
-        ModelStyle.setTall(tall);
+        var payload = settings();
+        payload.apply();
         for (var level : server.getAllLevels()) {
             for (var entity : level.getAllEntities()) {
                 if (!(entity instanceof PowerArmorEntity suit)) continue;
                 var state = suit.getSuitState();
                 var fitted = state.fit(ArmorSettings.forModel(suit.series()));
-                if (!fitted.equals(state)) suit.setSuitState(fitted);
+                suit.setSuitState(fitted);
                 suit.updateSize();
             }
         }
         for (var player : server.getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(player, new ModelPayload(tall));
+            PacketDistributor.sendToPlayer(player, payload);
             var suit = SuitActions.currentSuit(player);
             if (suit == null || suit.transitioning()) continue;
             SuitBody.resize(player, true);

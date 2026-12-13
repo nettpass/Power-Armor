@@ -1,8 +1,177 @@
-# Power Armor 1.13.0 для Minecraft 1.21.1, NeoForge 21.1.262
+# Power Armor 1.14.0 для Minecraft 1.21.1, NeoForge 21.1.262
 # Файл игры — config/powerarmor-common.toml. Параметры мира задаются на сервере.
 # При обновлении своего файла скопируйте нужные значения в существующие разделы.
 # Одна и та же секция не должна встречаться дважды.
+# Сохраните изменения и выполните /powerarmor reload с правами оператора.
 
+# ━━━ 01  •  Источники питания ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[batteries]
+# Единицы заряда. Одна батарея задаёт всю ёмкость брони любой серии.
+# Уменьшение лимита обрезает излишек. Повышение лимита не дозаряжает установленную батарею.
+basic = 1250         # I   · стандартная, в том числе в найденной броне
+advanced = 2500      # II  · усиленная
+elite = 5000         # III · высокоёмкая
+fusion = 10000       # термоядерный элемент, только крафт, без перезарядки
+
+# ━━━ 02  •  Зарядная станция ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[charger]
+# Питание FE со всех сторон. 20 игровых тиков ≈ 1 секунда.
+# Стандартная батарея при непрерывной подаче 500 FE/тик зарядится с нуля за 12,5 с.
+fe_per_unit = 100          # цена единицы заряда в FE, от 1 до 100 000
+buffer_fe = 100000         # запас FE, минимум равен fe_per_unit
+input_fe_per_tick = 2000   # общий предел приёма со всех сторон за тик
+units_per_tick = 5         # предел зарядки батареи за тик
+
+# ━━━ 03  •  Общие параметры и расход энергии ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[general]
+# Вариант всех пяти моделей. tall — полые корпуса выше на полблока, classic — исходные.
+# Выбор сервера действует для всех игроков. После сохранения используйте /powerarmor reload.
+# Перед переходом на tall освободите над бронёй ещё полблока.
+model_type = "tall"
+enabled = true
+# При true параметры отдельных серий имеют приоритет над одноимёнными общими параметрами.
+# При false используются общие значения и 1000 единиц прочности.
+model_profiles = true
+# Расход в единицах заряда. В движении дополнительно оплачивается пройденное расстояние.
+battery_per_second_idle = 0.05      # за секунду в покое
+battery_per_second_moving = 0.15    # за секунду движения
+battery_per_block = 0.02            # за пройденный блок
+battery_per_jump = 0.5              # за прыжок
+allow_repair = true                 # разрешить ремонт
+
+# ━━━ 04  •  Защита от урона ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[protection]
+# Доли от 0 до 1. При включённых профилях damage_reduction и knockback_resistance берутся из серии.
+armor_toughness = 8.0               # твёрдость брони
+knockback_resistance = 0.9          # сопротивление отбрасыванию
+damage_reduction = 0.25             # доля поглощаемого урона
+fall_damage_multiplier = 0.25       # множитель урона от падения
+explosion_resistance = 0.5          # защита от взрывов
+projectile_resistance = 0.3         # защита от снарядов
+melee_resistance = 0.2              # защита в ближнем бою
+
+# ━━━ 05  •  Движение и работа без питания ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[movement]
+# Режим при 0% заряда и без батареи. Во всех режимах можно войти и выйти.
+# locked — нельзя ходить, бежать и прыгать. Падение и движение палубы сохраняются.
+# emergency — аварийный ход. classic — прежнее поведение.
+unpowered_mode = "locked"
+# Доля скорости режима classic для аварийного хода, от 0.05 до 0.5.
+emergency_speed = 0.25
+speed_multiplier = 1.15             # скорость с питанием, 1.0 = обычная
+# Дополнительный множитель скорости при спринте с питанием.
+sprint_multiplier = 1.0
+jump_boost = 0.2                    # прибавка к силе прыжка
+swim_multiplier = 0.6               # скорость плавания
+step_height = 1.0                   # высота шага
+fall_reduction = 0.5                # снижение урона от падения
+attack_speed_multiplier = 0.8       # множитель скорости атаки
+
+# ━━━ 06  •  Радиация и FalloutZone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[radiation]
+# Действует на радиационный урон и на поступающую дозу FalloutZone 1.0.0.
+enabled = true
+# При false даже разряженная броня даёт полную защиту своего профиля.
+requires_power = true
+shield = 0.85                       # защита от радиации с питанием
+unpowered_shield = 0.0              # защита от радиации без питания
+
+# ━━━ 07  •  Интерфейс ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[client]
+show_battery_hud = true             # индикатор над хотбаром
+hud_x = 0                           # смещение в пикселях, плюс — вправо
+hud_y = 0                           # смещение в пикселях, плюс — вниз
+low_power_warning = true            # мигание при низком заряде
+low_power_threshold = 0.15          # 0.15 = предупреждение при 15 %
+hide_player_model = true            # скрывать игрока внутри брони
+show_arms_in_first_person = true    # руки брони от первого лица
+
+# Профили 08–12 действуют при model_profiles = true. Подразделы .found задают состояние находок.
+# ━━━ 08  •  Рейдерская ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[raider]
+max_durability = 950                # прочность каркаса
+damage_reduction = 0.32             # доля поглощаемого урона
+knockback_resistance = 0.7          # сопротивление отбрасыванию
+speed_multiplier = 0.95             # скорость с питанием, 1.0 = обычная
+shield = 0.6                        # защита от радиации с питанием
+unpowered_shield = 0.2              # защита от радиации без питания
+
+[raider.found]
+min_charge = 0.0                    # минимальная доля заряда
+max_charge = 0.35                   # максимальная доля заряда
+min_condition = 0.15                # минимальная доля прочности
+max_condition = 0.7                 # максимальная доля прочности
+
+# ━━━ 09  •  T-45 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[t45]
+max_durability = 1500               # прочность каркаса
+damage_reduction = 0.45             # доля поглощаемого урона
+knockback_resistance = 0.85         # сопротивление отбрасыванию
+speed_multiplier = 1.0              # скорость с питанием, 1.0 = обычная
+shield = 0.85                       # защита от радиации с питанием
+unpowered_shield = 0.40             # защита от радиации без питания
+
+[t45.found]
+# Доли ёмкости и прочности только для найденной брони. Минимум 1 единица прочности.
+min_charge = 0.0                    # минимальная доля заряда
+max_charge = 0.35                   # максимальная доля заряда
+min_condition = 0.15                # минимальная доля прочности
+max_condition = 0.70                # максимальная доля прочности
+
+# ━━━ 10  •  T-51b ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[t51b]
+max_durability = 2000               # прочность каркаса
+damage_reduction = 0.55             # доля поглощаемого урона
+knockback_resistance = 0.92         # сопротивление отбрасыванию
+speed_multiplier = 1.15             # скорость с питанием, 1.0 = обычная
+shield = 0.93                       # защита от радиации с питанием
+unpowered_shield = 0.55             # защита от радиации без питания
+
+[t51b.found]
+min_charge = 0.0                    # минимальная доля заряда
+max_charge = 0.35                   # максимальная доля заряда
+min_condition = 0.15                # минимальная доля прочности
+max_condition = 0.7                 # максимальная доля прочности
+
+# ━━━ 11  •  T-60 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[t60]
+max_durability = 2500               # прочность каркаса
+damage_reduction = 0.65             # доля поглощаемого урона
+knockback_resistance = 1.0          # сопротивление отбрасыванию
+speed_multiplier = 1.10             # скорость с питанием, 1.0 = обычная
+shield = 0.98                       # защита от радиации с питанием
+unpowered_shield = 0.65             # защита от радиации без питания
+
+[t60.found]
+min_charge = 0.0                    # минимальная доля заряда
+max_charge = 0.35                   # максимальная доля заряда
+min_condition = 0.15                # минимальная доля прочности
+max_condition = 0.70                # максимальная доля прочности
+
+# ━━━ 12  •  X-01 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x01]
+max_durability = 3200               # прочность каркаса
+damage_reduction = 0.75             # доля поглощаемого урона
+knockback_resistance = 1.0          # сопротивление отбрасыванию
+speed_multiplier = 1.05             # скорость с питанием, 1.0 = обычная
+shield = 0.995                      # защита от радиации с питанием
+unpowered_shield = 0.8              # защита от радиации без питания
+
+[x01.found]
+min_charge = 0.0                    # минимальная доля заряда
+max_charge = 0.35                   # максимальная доля заряда
+min_condition = 0.15                # минимальная доля прочности
+max_condition = 0.7                 # максимальная доля прочности
+
+# ━━━ 13  •  Экипировка под бронёй ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[boarding]
+# При true несовместимая экипировка блокирует посадку. Вещи остаются на игроке.
+restrict_armor = true
+# Разрешить отдельные предметы можно по ID или тегу.
+# Пример для ботинок и всех шлемов — allowed_items = ["minecraft:leather_boots", "#minecraft:head_armor"]
+allowed_items = []
+
+# ━━━ 14  •  Поиск брони в данжах ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [discovery]
 # Версия стандартных правил. Служебный параметр для переноса настроек из 1.7.
 rules_version = 2
@@ -26,148 +195,3 @@ rules = [
     "minecraft:chests/woodland_mansion | t51b | 0.10 | mixed | minecraft:mansion",
     "minecraft:chests/end_city_treasure | x01 | 0.06 | mixed | minecraft:end_city"
 ]
-
-[boarding]
-# При true несовместимая экипировка блокирует посадку. Вещи остаются на игроке.
-restrict_armor = true
-# Разрешить отдельные предметы можно по ID или тегу.
-# Пример для ботинок и всех шлемов — allowed_items = ["minecraft:leather_boots", "#minecraft:head_armor"]
-allowed_items = []
-
-[general]
-# Вариант всех пяти моделей. tall — полые корпуса выше на полблока, classic — исходные.
-# Выбор сервера действует для всех игроков. После сохранения используйте /powerarmor reload.
-# Перед переходом на tall освободите над бронёй ещё полблока.
-model_type = "tall"
-enabled = true
-# При true параметры отдельных серий имеют приоритет над одноимёнными общими параметрами.
-# При false используются общие значения и 1000 единиц прочности.
-model_profiles = true
-max_battery = 600
-battery_per_second_idle = 0.05
-battery_per_second_moving = 0.15
-battery_per_block = 0.02
-battery_per_jump = 0.5
-# Батарея по умолчанию восполняет четверть заряда.
-# Положительное целое cell_refill_amount заменяет долю фиксированным количеством.
-cell_refill_fraction = 0.25
-cell_refill_amount = 0
-allow_repair = true
-
-[raider]
-max_battery = 400
-max_durability = 950
-damage_reduction = 0.32
-knockback_resistance = 0.7
-speed_multiplier = 0.95
-shield = 0.6
-unpowered_shield = 0.2
-
-[raider.found]
-min_charge = 0.0
-max_charge = 0.35
-min_condition = 0.15
-max_condition = 0.7
-
-[t45]
-max_battery = 600
-max_durability = 1500
-damage_reduction = 0.45
-knockback_resistance = 0.85
-speed_multiplier = 1.0
-shield = 0.85
-unpowered_shield = 0.40
-
-[t45.found]
-# Доли ёмкости и прочности только для найденной брони. Минимум 1 единица прочности.
-min_charge = 0.0
-max_charge = 0.35
-min_condition = 0.15
-max_condition = 0.70
-
-[t51b]
-max_battery = 800
-max_durability = 2000
-damage_reduction = 0.55
-knockback_resistance = 0.92
-speed_multiplier = 1.15
-shield = 0.93
-unpowered_shield = 0.55
-
-[t51b.found]
-min_charge = 0.0
-max_charge = 0.35
-min_condition = 0.15
-max_condition = 0.7
-
-[t60]
-max_battery = 1000
-max_durability = 2500
-damage_reduction = 0.65
-knockback_resistance = 1.0
-speed_multiplier = 1.10
-shield = 0.98
-unpowered_shield = 0.65
-
-[t60.found]
-min_charge = 0.0
-max_charge = 0.35
-min_condition = 0.15
-max_condition = 0.70
-
-[x01]
-max_battery = 1250
-max_durability = 3200
-damage_reduction = 0.75
-knockback_resistance = 1.0
-speed_multiplier = 1.05
-shield = 0.995
-unpowered_shield = 0.8
-
-[x01.found]
-min_charge = 0.0
-max_charge = 0.35
-min_condition = 0.15
-max_condition = 0.7
-
-[protection]
-armor_toughness = 8.0
-knockback_resistance = 0.9
-damage_reduction = 0.25
-fall_damage_multiplier = 0.25
-explosion_resistance = 0.5
-projectile_resistance = 0.3
-melee_resistance = 0.2
-
-[movement]
-# Режим при 0% заряда и без батареи. Во всех режимах можно войти и выйти.
-# locked — нельзя ходить, бежать и прыгать. Падение и движение палубы сохраняются.
-# emergency — аварийный ход. classic — прежнее поведение.
-unpowered_mode = "locked"
-# Доля скорости режима classic для аварийного хода, от 0.05 до 0.5.
-emergency_speed = 0.25
-speed_multiplier = 1.15
-# Дополнительный множитель скорости при спринте с питанием.
-sprint_multiplier = 1.0
-jump_boost = 0.2
-swim_multiplier = 0.6
-step_height = 1.0
-fall_reduction = 0.5
-attack_speed_multiplier = 0.8
-
-[radiation]
-# Действует на радиационный урон и на поступающую дозу FalloutZone 1.0.0.
-enabled = true
-# При false даже разряженная броня даёт полную защиту своего профиля.
-requires_power = true
-shield = 0.85
-unpowered_shield = 0.0
-
-[client]
-show_battery_hud = true
-hud_x = 0
-hud_y = 0
-low_power_warning = true
-low_power_threshold = 0.15
-hide_player_model = true
-show_arms_in_first_person = true

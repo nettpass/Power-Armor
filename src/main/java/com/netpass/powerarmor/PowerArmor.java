@@ -52,6 +52,7 @@ public class PowerArmor {
         PADataSerializers.SERIALIZERS.register(modBus);
         PAAttachments.ATTACHMENTS.register(modBus);
         PAEntities.ENTITIES.register(modBus);
+        com.netpass.powerarmor.registry.Workshops.register(modBus);
         PAItems.ITEMS.register(modBus);
         PATabs.TABS.register(modBus);
         PAMenus.MENUS.register(modBus);

@@ -59,6 +59,7 @@ public final class ClientScenario {
     private static int clientId;
     private static PowerArmorEntity falling;
     private static Vec3 start;
+    private static int workshopTick, swapTick;
     private static int charged;
     private static int initial;
     private static Vec3 sampleStart;
@@ -93,7 +94,7 @@ public final class ClientScenario {
                 var changed = originalConfig.replaceAll("model_type = [^\\r\\n]+",
                         "model_type = \"" + (tall ? "tall" : "classic") + "\"");
                 if (!restore && driving)
-                    changed = changed.replaceAll("(?m)^(\\s*)speed_multiplier = [0-9.]+", "$1speed_multiplier = 1.37");
+                    changed = changed.replace("basic = 1250", "basic = 1750").replaceAll("(?m)^(\\s*)speed_multiplier = [0-9.]+", "$1speed_multiplier = 1.37");
                 java.nio.file.Files.writeString(file, restore ? originalConfig : changed);
                 int result = server.getCommands().getDispatcher().execute("powerarmor reload", server.createCommandSourceStack());
                 check(result == 1 && ModelStyle.tall() == tall, "hot reload " + (tall ? "tall" : "classic"));
@@ -101,6 +102,7 @@ public final class ClientScenario {
                 if (driving) {
                     check(SuitActions.currentSuit(player) == suit && player.getBbHeight() == SuitBody.standing().height(),
                             "live pilot size and suit link");
+                    check(suit.capacity() == (restore ? 1250 : 1750), "live battery capacity update");
                     if (!restore) check(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - .137) < .001,
                             "hot speed update");
                 } else check(suit.getBbHeight() == SuitBody.standing().height(), "live parked size");
@@ -542,6 +544,22 @@ public final class ClientScenario {
         if (started && mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)
             throw new AssertionError("Disconnected during client scenario at tick " + ticks);
         if (!started || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
+        if (ticks == 719 && SERIES != SuitSeries.T60 && swapTick < 46) {
+            if (++swapTick == 1) server(mc,p -> {
+                var suit = (PowerArmorEntity)p.serverLevel().getEntity(suitId);
+                p.setShiftKeyDown(true);
+                suit.interact(p,InteractionHand.MAIN_HAND);
+                p.setShiftKeyDown(false);
+                check(suit.removing(),"extract before swapping to fusion");
+            });
+            return;
+        }
+        if (ticks == 1001 && SERIES == SuitSeries.T60 && workshopTick < 150) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            server(mc, p -> WorkshopTest.run(p, ++workshopTick));
+            if (workshopTick == 32) screenshot(mc, "workshop");
+            return;
+        }
         if (ticks == 650 && SERIES == SuitSeries.T60 && emptyTestTick < 365) {
             afterDismount(mc);
             return;
@@ -598,7 +616,7 @@ public final class ClientScenario {
                             PlayerSuitLink.of(p.getUUID(), 120, 600, old)), "legacy pilot data " + old);
                 }
                 for (var series : SuitSeries.values()) {
-                    var link = PlayerSuitLink.of(p.getUUID(), 120, series.battery, series);
+                    var link = PlayerSuitLink.of(p.getUUID(), 120, com.netpass.powerarmor.suit.Battery.capacity(1), series);
                     var encoded = PlayerSuitLink.CODEC.encodeStart(ops, link).getOrThrow();
                     check(PlayerSuitLink.CODEC.parse(ops, encoded).getOrThrow().equals(link),
                             "pilot data roundtrip " + series);
@@ -694,7 +712,7 @@ public final class ClientScenario {
             case 160 -> {
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.forModel(SERIES).energyPerCell()
+                    check(!suit.servicing() && suit.getSuitState().energy()==com.netpass.powerarmor.suit.Battery.capacity(1)
                             && p.getMainHandItem().getCount()==1,"locking the core commits exactly one recharge");
                 });
                 screenshot(mc,"t60-socket-seated");
@@ -928,7 +946,7 @@ public final class ClientScenario {
             case 803 -> {
                 server(mc,p -> {
                     var suit=(PowerArmorEntity)p.serverLevel().getEntity(suitId);
-                    check(!suit.servicing() && suit.getSuitState().energy()==ArmorSettings.forModel(SERIES).maxBattery(),
+                    check(!suit.servicing() && suit.getSuitState().energy()==com.netpass.powerarmor.suit.Battery.capacity(4),
                             "unfinished installation survived world reload and filled the reactor");
                 });
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -940,7 +958,7 @@ public final class ClientScenario {
                     for (var series : SuitSeries.values()) {
                         var stand = com.netpass.powerarmor.registry.PAEntities.suit(series).create(p.serverLevel());
                         stand.moveTo((series.ordinal()-2)*2.85,-59,80,0,0);
-                        stand.setSuitState(new SuitState(series.battery,series.durability,series.durability));
+                        stand.setSuitState(new SuitState(com.netpass.powerarmor.suit.Battery.capacity(1),series.durability,series.durability));
                         p.serverLevel().addFreshEntity(stand);
                         lineup.add(stand);
                     }

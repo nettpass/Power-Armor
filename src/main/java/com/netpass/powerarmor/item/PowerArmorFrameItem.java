@@ -59,9 +59,13 @@ public class PowerArmorFrameItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        BlockPos place = context.getClickedPos().relative(context.getClickedFace());
-        var placement = DeckMotion.placement(level, context.getClickedPos(),
-                Vec3.atBottomCenterOf(place), player.getYRot());
+        var clicked = context.getClickedPos();
+        var base = level.getBlockState(clicked);
+        boolean stand = base.is(com.netpass.powerarmor.registry.Workshops.STAND.get());
+        var feet = stand ? Vec3.atBottomCenterOf(clicked).add(0, .125, 0)
+                : Vec3.atBottomCenterOf(clicked.relative(context.getClickedFace()));
+        float yaw = stand ? base.getValue(com.netpass.powerarmor.block.StandBlock.FACING).toYRot() : player.getYRot();
+        var placement = DeckMotion.placement(level, clicked, feet, yaw);
         Vec3 position = placement.feet();
         var suit = createSuit(stack, level);
         if (suit == null) {
@@ -77,7 +81,8 @@ public class PowerArmorFrameItem extends Item {
         suit.moveTo(position.x, position.y, position.z,
                 placement.yaw(), 0.0F);
         suit.setSuitState(state);
-        if (!level.noCollision(suit, suit.getBoundingBox()) || !DeckMotion.clear(level, suit.getBoundingBox())) {
+        if (!level.getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class, suit.getBoundingBox()).isEmpty()
+                || !level.noCollision(suit, suit.getBoundingBox()) || !DeckMotion.clear(level, suit.getBoundingBox())) {
             // Место занято — костюм не влезает, предмет не тратится.
             player.displayClientMessage(Component.translatable("message.powerarmor.no_room")
                     .withStyle(ChatFormatting.RED), true);
@@ -96,7 +101,9 @@ public class PowerArmorFrameItem extends Item {
     }
 
     public static com.netpass.powerarmor.entity.PowerArmorEntity createSuit(ItemStack frame, Level level) {
-        return PAEntities.suit(((PowerArmorFrameItem) frame.getItem()).series()).create(level);
+        var suit = PAEntities.suit(((PowerArmorFrameItem) frame.getItem()).series()).create(level);
+        if (suit != null) suit.loadFrame(frame);
+        return suit;
     }
 
     @Override
@@ -124,7 +131,11 @@ public class PowerArmorFrameItem extends Item {
                                 TooltipFlag flag) {
         ArmorSettings settings = ArmorSettings.forFrame(stack);
         SuitState state = SuitState.of(stack, settings);
-        tooltip.add(state.batteryLine(settings.maxBattery()));
+        var battery = com.netpass.powerarmor.suit.Battery.inFrame(stack);
+        tooltip.add(battery.tier() == 0 ? Component.translatable("hud.powerarmor.no_core") : state.batteryLine(battery.capacity()));
+        if (battery.tier() != 0) tooltip.add(Component.translatable("tooltip.powerarmor.level",
+                Component.translatable("tooltip.powerarmor.tier_" + battery.tier()), battery.energy(), battery.capacity())
+                .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("tooltip.powerarmor.frame_durability",
                         state.durability(), state.maxDurability())
                 .withStyle(state.durabilityFraction() < 0.3F ? ChatFormatting.DARK_RED : ChatFormatting.DARK_GRAY));

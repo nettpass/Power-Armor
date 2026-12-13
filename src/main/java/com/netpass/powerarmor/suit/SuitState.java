@@ -102,16 +102,16 @@ public record SuitState(int energy, int durability, int maxDurability) {
         int max = settings.maxDurability();
         int remaining = durability <= 0 ? 0 : Math.max(1,
                 (int) Math.round((double) durability * max / Math.max(1, maxDurability)));
-        return new SuitState(Mth.clamp(energy, 0, settings.maxBattery()), Math.min(max, remaining), max);
+        return new SuitState(Math.max(0,energy), Math.min(max, remaining), max);
     }
 
     public static SuitState of(ItemStack stack, com.netpass.powerarmor.config.ArmorSettings settings) {
         SuitState stored = stack.getOrDefault(com.netpass.powerarmor.registry.PADataComponents.SUIT_STATE,
                 fresh(settings.maxBattery(), settings.maxDurability()));
-        return stored.fit(settings);
+        return stored.fit(settings).withEnergy(Battery.inFrame(stack).energy());
     }
 
-    // Only a truly exhausted core can be removed. Never round residual power to zero.
+    // Never round residual power to zero.
     public static String chargePercent(float fraction) {
         return fraction > 0 && fraction < .01F ? "<1" : Integer.toString(Math.round(fraction * 100));
     }

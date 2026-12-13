@@ -22,10 +22,13 @@ public final class PATabs {
                     .displayItems((parameters, output) -> {
                         for (var series : SuitSeries.values()) output.accept(PAItems.frame(series));
                         output.accept(PAItems.POWER_CELL.get());
+                        output.accept(PAItems.ADVANCED.get());
+                        output.accept(PAItems.ELITE.get());
                         output.accept(PAItems.FUSION_CORE.get());
                         output.accept(PAItems.DEPLETED_CORE.get());
                         output.accept(PAItems.SERVO_REPAIR_KIT.get());
                         output.accept(PAItems.STAND.get());
+                        output.accept(PAItems.CHARGER.get());
                     })
                     .build());
 

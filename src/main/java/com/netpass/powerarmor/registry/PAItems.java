@@ -35,27 +35,26 @@ public final class PAItems {
         return FRAMES.get(series).get();
     }
 
-    /** Силовая батарея: восполняет заряд костюма. */
-    public static final DeferredItem<PowerCellItem> POWER_CELL =
-            ITEMS.registerItem("power_cell", PowerCellItem::new, new Item.Properties());
+    public static final DeferredItem<PowerCellItem> POWER_CELL = cell("power_cell", 1, Rarity.COMMON);
+    public static final DeferredItem<PowerCellItem> ADVANCED = cell("advanced_cell", 2, Rarity.UNCOMMON);
+    public static final DeferredItem<PowerCellItem> ELITE = cell("elite_cell", 3, Rarity.RARE);
+    public static final DeferredItem<PowerCellItem> FUSION_CORE = cell("fusion_core", 4, Rarity.EPIC);
+    public static final DeferredItem<PowerCellItem.Depleted> DEPLETED_CORE =
+            ITEMS.registerItem("depleted_core", PowerCellItem.Depleted::new, new Item.Properties().stacksTo(16));
 
-    /** Термоядерный элемент: полный заряд и запас прочности. */
-    public static final DeferredItem<PowerCellItem> FUSION_CORE =
-            ITEMS.registerItem("fusion_core",
-                    properties -> new PowerCellItem(properties, 1.0F, 0),
-                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
-
-    /** Извлечённый блок не является источником энергии. */
-    public static final DeferredItem<Item> DEPLETED_CORE =
-            ITEMS.registerSimpleItem("depleted_core", new Item.Properties().stacksTo(16));
+    private static DeferredItem<PowerCellItem> cell(String name, int tier, Rarity rarity) {
+        return ITEMS.registerItem(name, p -> new PowerCellItem(p, tier),
+                new Item.Properties().stacksTo(tier == 1 ? 64 : 16).rarity(rarity));
+    }
 
     /** Ремкомплект сервоприводов: чинит прочность костюма. */
     public static final DeferredItem<ServoRepairKitItem> SERVO_REPAIR_KIT =
             ITEMS.registerItem("servo_repair_kit", ServoRepairKitItem::new, new Item.Properties());
 
-    /** Стойка: разбирает и собирает костюм, не ставя его на землю. */
-    public static final DeferredItem<Item> STAND =
-            ITEMS.registerSimpleItem("stand", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STAND =
+            ITEMS.registerSimpleBlockItem(Workshops.STAND, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CHARGER =
+            ITEMS.registerSimpleBlockItem(Workshops.CHARGER, new Item.Properties().stacksTo(16));
 
     private PAItems() {
     }

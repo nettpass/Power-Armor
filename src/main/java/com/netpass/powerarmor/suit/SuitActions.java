@@ -190,7 +190,7 @@ public final class SuitActions {
             return false;
         }
         player.setData(com.netpass.powerarmor.registry.PAAttachments.SUIT_LINK,
-                PlayerSuitLink.of(suit, settings.maxBattery()));
+                PlayerSuitLink.of(suit, suit.capacity()));
         suit.startBoarding(player, true);
         suit.level().playSound(null, suit.blockPosition(), PASounds.ENTER.get(), SoundSource.PLAYERS, 1F, .85F);
         return true;
@@ -307,7 +307,7 @@ public final class SuitActions {
     // ------------------------------------------------------------------
 
     public static boolean chargeSuit(Player player, PowerArmorEntity suit, ItemStack cell, InteractionHand hand) {
-        if (!(cell.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem powerCell)) return false;
+        if (!(cell.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem)) return false;
         if (suit.isOpen() || suit.hatchMoving()) {
             player.displayClientMessage(Component.translatable("message.powerarmor.close_for_core"), true);
             return false;
@@ -320,20 +320,13 @@ public final class SuitActions {
             player.displayClientMessage(Component.translatable("message.powerarmor.servicing"), true);
             return false;
         }
-        if (suit.depleted()) {
+        if (suit.coreInstalled()) {
             player.displayClientMessage(Component.translatable("message.powerarmor.extract_first"), true);
             return false;
         }
-        ArmorSettings settings = ArmorSettings.forModel(suit.series());
-        int capacity = settings.maxBattery();
-        SuitState before = suit.getSuitState();
-        SuitState after = powerCell.apply(before, settings, capacity);
-        if (after.energy() == before.energy() && after.durability() == before.durability()) {
-            player.displayClientMessage(Component.translatable("message.powerarmor.battery_full")
-                    .withStyle(ChatFormatting.GRAY), true);
-            return false;
-        }
-        suit.startService(cell.is(PAItems.FUSION_CORE.get()), player, hand);
+        var battery = Battery.from(cell);
+        if (battery.energy() <= 0) return false;
+        suit.startService(battery, player, hand);
         consumeCell(player, cell, hand);
         player.swing(hand, true);
         player.displayClientMessage(Component.translatable("message.powerarmor.inserting"), true);

@@ -18,8 +18,6 @@ public record ArmorSettings(
         double batteryMoving,
         double batteryPerBlock,
         double batteryPerJump,
-        double cellRefillFraction,
-        int cellRefillAmount,
         boolean allowRepair,
 
         double armorToughness,
@@ -54,7 +52,7 @@ public record ArmorSettings(
 
     /** Значения на случай, если конфиг ещё не загружен. */
     public static final ArmorSettings DEFAULT = new ArmorSettings(
-            true, 600, 1000, 0.05, 0.15, 0.02, 0.5, 0.25, 0, true,
+            true, 1250, 1000, 0.05, 0.15, 0.02, 0.5, true,
             8.0, 0.9, 0.25, 0.25, 0.5, 0.3, 0.2,
             1.15, 1.0, 0.2, 0.6, 1.0, 0.5, 0.8,
             true, 0.85, true, 0.0,
@@ -85,14 +83,12 @@ public record ArmorSettings(
                 ? PowerArmorConfig.profile(series) : null;
         return new ArmorSettings(
                 PowerArmorConfig.ENABLED.get(),
-                model != null ? model.battery.get() : PowerArmorConfig.MAX_BATTERY.get(),
+                com.netpass.powerarmor.suit.Battery.capacity(1),
                 model != null ? model.durability.get() : 1000,
                 PowerArmorConfig.BATTERY_PER_SECOND_IDLE.get(),
                 PowerArmorConfig.BATTERY_PER_SECOND_MOVING.get(),
                 PowerArmorConfig.BATTERY_PER_BLOCK.get(),
                 PowerArmorConfig.BATTERY_PER_JUMP.get(),
-                PowerArmorConfig.CELL_REFILL_FRACTION.get(),
-                PowerArmorConfig.CELL_REFILL_AMOUNT.get(),
                 PowerArmorConfig.ALLOW_REPAIR.get(),
 
                 PowerArmorConfig.ARMOR_TOUGHNESS.get(),
@@ -128,18 +124,6 @@ public record ArmorSettings(
     /** Запоминает набор, прочитанный до инициализации конфига. */
     static void remember(ArmorSettings settings) {
         cached = settings;
-    }
-
-    /**
-     * Считает, сколько энергии даёт одна силовая батарея.
-     *
-     * @return энергия батареи в единицах заряда
-     */
-    public int energyPerCell() {
-        if (cellRefillAmount > 0) {
-            return Math.min(maxBattery, cellRefillAmount);
-        }
-        return Math.max(1, (int) Math.round(maxBattery * cellRefillFraction));
     }
 
     /**

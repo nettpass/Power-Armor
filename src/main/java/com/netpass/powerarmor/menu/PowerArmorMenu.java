@@ -52,7 +52,7 @@ public class PowerArmorMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(this.container, SLOT_CELL, 26, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.is(PAItems.POWER_CELL.get()) || stack.is(PAItems.FUSION_CORE.get());
+                return stack.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem;
             }
 
             @Override
@@ -83,10 +83,7 @@ public class PowerArmorMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Применяет предметы из виртуальных слотов к костюму и опустошает слоты.
-     *
-     * <p>Так игрок видит привычное поведение «положил батарею — заряд вырос»,
-     * но состояние живёт в одном месте — в сущности костюма.
+     * Применяет расходники через те же проверки, что и взаимодействие с бронёй.
      */
     private void applySlots(Player player) {
         if (player.level().isClientSide) {
@@ -131,7 +128,7 @@ public class PowerArmorMenu extends AbstractContainerMenu {
     /** {@return снимок состояния костюма для интерфейса} */
     public int capacity(Player player) {
         var suit = resolveSuit(player.level());
-        return com.netpass.powerarmor.config.ArmorSettings.forModel(suit != null ? suit.series() : SuitSeries.T60).maxBattery();
+        return suit == null ? 0 : suit.capacity();
     }
 
     public SuitState state(Player player) {
@@ -172,7 +169,7 @@ public class PowerArmorMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else {
-            if (stack.is(PAItems.POWER_CELL.get()) || stack.is(PAItems.FUSION_CORE.get())) {
+            if (stack.getItem() instanceof com.netpass.powerarmor.item.PowerCellItem) {
                 if (!this.moveItemStackTo(stack, SLOT_CELL, SLOT_CELL + 1, false)) {
                     return ItemStack.EMPTY;
                 }

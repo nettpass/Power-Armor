@@ -35,6 +35,11 @@ public final class SuitHud {
         if (player == null || minecraft.options.hideGui) {
             return;
         }
+        if (minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult block && minecraft.level != null
+                && minecraft.level.getBlockEntity(block.getBlockPos()) instanceof com.netpass.powerarmor.block.Charger charger) {
+            var gui = event.getGuiGraphics();
+            gui.drawCenteredString(minecraft.font, charger.status(), gui.guiWidth()/2, gui.guiHeight()/2 + 16, 0xffb2f6e4);
+        }
         if (minecraft.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() instanceof com.netpass.powerarmor.entity.PowerArmorEntity suit
                 && !suit.isOccupied() && suit.atRearSocket(player)) {
@@ -50,6 +55,8 @@ public final class SuitHud {
                     if (!free) key = "hud.powerarmor.free_hand";
                     else if (suit.isOpen()) key = "hud.powerarmor.close_for_extraction";
                     else key = socket || player.isShiftKeyDown() ? "hud.powerarmor.extract" : "hud.powerarmor.extract_rear";
+                } else if (suit.coreInstalled() && !suit.isOpen() && (socket || player.isShiftKeyDown())) {
+                    key = free ? "hud.powerarmor.extract_rear" : "hud.powerarmor.free_hand";
                 } else if (socket && hasCore && !(free && player.isShiftKeyDown())) {
                     key = "hud.powerarmor.insert";
                 } else if (socket && !suit.coreInstalled()) {
@@ -110,6 +117,7 @@ public final class SuitHud {
                             Math.round(SuitAttributes.emergencyFactor(player) * 100)) : null;
             if (mode != null) graphics.drawString(minecraft.font, mode, x, y - 21, 0xFFFFBD75, true);
         }
+        if (link.coreInstalled()) label += "  " + link.energy() + " / " + link.capacity();
         graphics.drawString(minecraft.font, label,
                 x, y - 10, low ? 0xFFFF6A4A : 0xFFD8F0C0, true);
     }

@@ -41,6 +41,10 @@ public final class DeckMotion {
         return !ENABLED || Bridge.clear(level, bounds, support);
     }
 
+    public static Vec3 localFeet(PowerArmorEntity suit) {
+        return ENABLED ? Bridge.localFeet(suit) : suit.position();
+    }
+
     public static boolean aboard(Entity entity) {
         return ENABLED && Bridge.aboard(entity);
     }
@@ -79,6 +83,11 @@ public final class DeckMotion {
 
     private static final class Bridge {
         private static final SableCompanion API = SableCompanion.INSTANCE;
+
+        static Vec3 localFeet(PowerArmorEntity suit) {
+            var deck = API.getTrackingSubLevel(suit);
+            return deck == null ? suit.position() : deck.logicalPose().transformPositionInverse(suit.position());
+        }
 
         private static Vector3d center(AABB box) {
             Vec3 c = box.getCenter();

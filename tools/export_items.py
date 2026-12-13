@@ -109,9 +109,10 @@ def core(spent):
     m.save('depleted_core' if spent else 'fusion_core', .60, 11, .85)
 
 
-def battery():
+def battery(name='power_cell', case='olive', trim='khaki', lamp='green', rank=1):
     m = Model()
-    box = m.box
+    def box(material, *args):
+        m.box({'olive':case, 'khaki':trim, 'green':lamp}.get(material,material), *args)
     box('olive', 0, -.35, 0, 7.25, 9, 5.62)
     for q in [-1, 1]:
         box('rubber', 0, q*4.62-.35, 0, 7.91, 1.12, 6.36)
@@ -128,7 +129,10 @@ def battery():
         box('glass', q*3.64, -.21, 0, .34, 6.32, 3.12)
         for i in range(4):
             box('graphite', q*3.94, -2.4+i*1.43, 0, .44, .55, 2.97)
-    m.save('power_cell', .57, 12, .85)
+        if rank > 1:
+            for i in range(rank):
+                box(trim, q*2.55, 2.25-i*.86, -2.9, .72, .43, .31)
+    m.save(name, .57, 12, .85)
 
 
 def kit():
@@ -186,5 +190,7 @@ if __name__ == '__main__':
     core(False)
     core(True)
     battery()
+    battery('advanced_cell', 'blue', 'teal', 'teal', 2)
+    battery('elite_cell', 'wine', 'yellow', 'honey', 3)
     kit()
     stand()
