@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.entity;
 
+import com.netpass.powerarmor.compat.DeckMotion;
 import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.suit.SuitBody;
 import com.netpass.powerarmor.suit.ModelStyle;
@@ -93,8 +94,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         Vec3 rear = boardingFeet(0);
         var box = Player.STANDING_DIMENSIONS.scale(pilot.getScale()).makeBoundingBox(rear);
         Vec3 travel = position().subtract(rear);
+        var path = box.expandTowards(travel).inflate(0, .01, 0).move(0,.03,0);
         return level().getWorldBorder().isWithinBounds(box)
-                && !level().getBlockCollisions(pilot, box.expandTowards(travel).inflate(0, .01, 0).move(0,.03,0)).iterator().hasNext();
+                && !level().getBlockCollisions(pilot, path).iterator().hasNext()
+                && DeckMotion.clear(level(), path, position());
     }
 
     public void startBoarding(ServerPlayer pilot, boolean enter) {
@@ -164,6 +167,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         builder.define(NEEDS_LOCK, false);
         builder.define(CORE_INSTALLED, true);
         builder.define(REMOVING, false);
+        builder.define(DECK, new CompoundTag());
     }
 
     /** {@return состояние костюма} */
@@ -459,6 +463,18 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
 
     // Do not accept horizontal impulse from currents, explosions, pistons or other entities.
     private double fallSpeed;
+    private static final EntityDataAccessor<CompoundTag> DECK =
+            SynchedEntityData.defineId(PowerArmorEntity.class, EntityDataSerializers.COMPOUND_TAG);
+
+    public CompoundTag deckAnchor() { return entityData.get(DECK); }
+    public boolean onDeck() { return !deckAnchor().isEmpty(); }
+    public void setDeckAnchor(CompoundTag value) { entityData.set(DECK, value); }
+    public void clearDeck() { if (onDeck()) setDeckAnchor(new CompoundTag()); }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+        if (!DeckMotion.follow(this)) super.lerpTo(x, y, z, yaw, pitch, steps);
+    }
 
     private void settle() {
         if (isNoGravity()) {
@@ -468,6 +484,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         fallSpeed = Math.max(-3.92, (fallSpeed - .08) * .98);
         super.move(MoverType.SELF, new Vec3(0, fallSpeed, 0));
         if (onGround()) fallSpeed = 0;
+        DeckMotion.afterGravity(this);
     }
 
     @Override
@@ -484,7 +501,10 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
         super.tick();
         updateSize();
         ageTicks++;
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            DeckMotion.follow(this);
+            return;
+        }
         if (servicing()) tickService();
         if (!isOccupied()) {
             settle();
@@ -499,6 +519,8 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             return;
         }
         if (transitioning() && pilot instanceof ServerPlayer serverPilot) {
+            // The pilot and the parked frame have separate paths until the hatch closes.
+            if (DeckMotion.aboard(this) || DeckMotion.aboard(pilot)) settle();
             if (level().getGameTime() >= Math.abs(entityData.get(BOARDING_END))) {
                 SuitActions.finishBoarding(serverPilot, this, entering());
             } else {
@@ -506,6 +528,7 @@ public class PowerArmorEntity extends Entity implements com.netpass.powerarmor.c
             }
             return;
         }
+        clearDeck();
         setPos(pilot.position());
         setYRot(pilot.getYRot());
     }

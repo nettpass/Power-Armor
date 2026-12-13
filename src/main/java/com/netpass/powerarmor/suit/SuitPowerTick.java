@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.suit;
 
+import com.netpass.powerarmor.compat.DeckMotion;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
 import com.netpass.powerarmor.registry.PAAttachments;
@@ -17,13 +18,13 @@ import net.minecraft.world.phys.Vec3;
  * и за каждый прыжок, поэтому долгий марафон «съедает» батарею быстрее, чем
  * стояние в укрытии.
  *
- * <p>Дроби накапливаются в {@link #fraction}: без этого при расходе 0.05 в
+ * <p>Дроби накапливаются в костюме: без этого при расходе 0.05 в
  * секунду целые единицы заряда никогда не списывались бы.
  */
 public final class SuitPowerTick {
 
-    /** Накопленная дробная часть заряда на игрока. */
-    private static final java.util.Map<java.util.UUID, Vec3> LAST_POSITION = new java.util.HashMap<>();
+    /** Положение игрока относительно палубы или мира на прошлом тике. */
+    private static final java.util.Map<java.util.UUID, DeckMotion.Travel> LAST_POSITION = new java.util.HashMap<>();
 
     private SuitPowerTick() {
     }
@@ -41,8 +42,7 @@ public final class SuitPowerTick {
         }
         SuitState state = suit.getSuitState();
 
-        Vec3 previous = LAST_POSITION.put(player.getUUID(), player.position());
-        Vec3 motion = previous == null ? Vec3.ZERO : player.position().subtract(previous);
+        Vec3 motion = LAST_POSITION.computeIfAbsent(player.getUUID(), id -> new DeckMotion.Travel()).sample(player);
         double horizontal = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
         boolean moving = horizontal > 0.02 || Math.abs(motion.y) > 0.05;
 

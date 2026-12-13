@@ -27,5 +27,13 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
+# Aeronautics uses the same Sable sub-levels and supplies Sable Companion through Sable.
+[[dependencies.${mod_id}]]
+modId = "sable"
+type = "optional"
+versionRange = "[2.0.0,3.0.0)"
+ordering = "AFTER"
+side = "BOTH"
+
 [[mixins]]
 config = "powerarmor.mixins.json"

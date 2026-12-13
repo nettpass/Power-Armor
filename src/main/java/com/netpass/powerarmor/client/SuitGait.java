@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.client;
 
+import com.netpass.powerarmor.compat.DeckMotion;
 import com.netpass.powerarmor.client.anim.BedrockAnimation;
 import com.netpass.powerarmor.client.anim.SuitAssets;
 import com.netpass.powerarmor.registry.PASounds;
@@ -16,7 +17,7 @@ import java.util.WeakHashMap;
 final class SuitGait {
     private static final WeakHashMap<Player, SuitGait> TRACKS = new WeakHashMap<>();
     private static final int FADE_TICKS = 5;
-    private Vec3 last;
+    private final DeckMotion.Travel travel = new DeckMotion.Travel();
     private double phase, previousPhase, outgoingTime;
     private int pose, outgoingPose, since;
     private float crouch, lastCrouch, airborne, lastAirborne;
@@ -31,7 +32,7 @@ final class SuitGait {
     UseAnim action(boolean right) { return right ? rightAction : leftAction; }
 
     private SuitGait(Player player) {
-        last = player.position();
+        travel.sample(player);
         since = player.tickCount;
     }
 
@@ -48,8 +49,7 @@ final class SuitGait {
     }
 
     private void advance(Player player) {
-        Vec3 delta = player.position().subtract(last);
-        last = player.position();
+        Vec3 delta = travel.sample(player);
         double distance = delta.horizontalDistance();
         if (distance > 1.5) distance = 0; // A teleport has no footfall.
         lastCrouch = crouch;

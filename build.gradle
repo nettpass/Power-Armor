@@ -12,12 +12,28 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-if (project.hasProperty('clientTest')) {
-    sourceSets.main.java.srcDir 'src/clientTest/java'
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = uri('https://maven.ryanhcode.dev/releases') } }
+        filter { includeGroup 'dev.ryanhcode.sable-companion' }
+    }
+}
+
+def sableOnly = project.hasProperty('sableOnly')
+def flightTest = project.hasProperty('flightTest') || sableOnly
+def testDirectory = sableOnly ? 'build/sable-test' : (flightTest ? 'build/flight-test' : 'build/client-test')
+dependencies {
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0") { transitive = false }
+    if (flightTest) compileOnly fileTree(dir: testDirectory + '/mods', include: 'sable-neoforge-*.jar')
+}
+
+if (flightTest) sourceSets.main.java.srcDir 'src/flightTest/java'
+if (project.hasProperty('clientTest') || flightTest) {
+    if (!flightTest) sourceSets.main.java.srcDir 'src/clientTest/java'
     // First-launch onboarding would otherwise wait for input before the test reaches the title screen.
     tasks.matching { it.name == 'runClient' }.configureEach {
         doFirst {
-            def options = file('build/client-test/options.txt')
+            def options = file(testDirectory + '/options.txt')
             if (!options.exists()) {
                 options.parentFile.mkdirs()
                 options.text = 'onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\n'
@@ -36,8 +52,9 @@ neoForge {
 
     runs {
         client {
-            if (project.hasProperty('clientTest')) {
-                gameDirectory = file('build/client-test')
+            if (project.hasProperty('clientTest') || flightTest) {
+                gameDirectory = file(testDirectory)
+                systemProperty 'powerarmor.sableOnly', sableOnly.toString()
                 if (project.hasProperty('captureMotion')) programArguments.addAll('--width', '1280', '--height', '720')
                 systemProperty 'powerarmor.expectFallout', project.hasProperty('expectFallout').toString()
                 systemProperty 'powerarmor.testSeries', project.findProperty('testSeries') ?: (project.hasProperty('testT45') ? 't45' : 't60')

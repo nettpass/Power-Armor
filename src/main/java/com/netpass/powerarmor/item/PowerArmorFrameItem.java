@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.item;
 
+import com.netpass.powerarmor.compat.DeckMotion;
 import com.netpass.powerarmor.suit.SuitSeries;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.registry.PAEntities;
@@ -59,7 +60,9 @@ public class PowerArmorFrameItem extends Item {
         }
 
         BlockPos place = context.getClickedPos().relative(context.getClickedFace());
-        Vec3 position = new Vec3(place.getX() + 0.5, place.getY(), place.getZ() + 0.5);
+        var placement = DeckMotion.placement(level, context.getClickedPos(),
+                Vec3.atBottomCenterOf(place), player.getYRot());
+        Vec3 position = placement.feet();
         var suit = createSuit(stack, level);
         if (suit == null) {
             return InteractionResult.FAIL;
@@ -72,9 +75,9 @@ public class PowerArmorFrameItem extends Item {
             return InteractionResult.FAIL;
         }
         suit.moveTo(position.x, position.y, position.z,
-                Math.round(player.getYRot() / 45.0F) * 45.0F, 0.0F);
+                placement.yaw(), 0.0F);
         suit.setSuitState(state);
-        if (!level.noCollision(suit, suit.getBoundingBox())) {
+        if (!level.noCollision(suit, suit.getBoundingBox()) || !DeckMotion.clear(level, suit.getBoundingBox())) {
             // Место занято — костюм не влезает, предмет не тратится.
             player.displayClientMessage(Component.translatable("message.powerarmor.no_room")
                     .withStyle(ChatFormatting.RED), true);

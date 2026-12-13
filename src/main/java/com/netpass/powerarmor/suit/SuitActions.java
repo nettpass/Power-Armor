@@ -1,5 +1,6 @@
 package com.netpass.powerarmor.suit;
 
+import com.netpass.powerarmor.compat.DeckMotion;
 import com.netpass.powerarmor.PowerArmor;
 import com.netpass.powerarmor.config.ArmorSettings;
 import com.netpass.powerarmor.entity.PowerArmorEntity;
@@ -74,9 +75,8 @@ public final class SuitActions {
             // Костюм в пределах прямой видимости — приоритетнее любого другого.
             BlockHitResult hit = level.clip(new ClipContext(eye, suit.getBoundingBox().getCenter(),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            boolean visible = hit.getType() == HitResult.Type.MISS
-                    || hit.getBlockPos().distToCenterSqr(suit.getBoundingBox().getCenter()) > 0.5;
-            double score = visible ? distance : distance + 100.0;
+            if (hit.getType() != HitResult.Type.MISS) continue;
+            double score = distance;
             if (score < bestDistance) {
                 bestDistance = score;
                 best = suit;
@@ -86,7 +86,7 @@ public final class SuitActions {
         BlockHitResult wall = level.clip(new ClipContext(eye, end,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (best != null && wall.getType() == HitResult.Type.BLOCK
-                && wall.getLocation().distanceTo(eye) + 0.6 < eye.distanceTo(best.position())) {
+                && DeckMotion.world(level, wall.getLocation()).distanceTo(eye) + 0.6 < eye.distanceTo(best.position())) {
             return null;
         }
         return best;
@@ -211,7 +211,7 @@ public final class SuitActions {
         }
         Vec3 placement = player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(1.4));
         suit.moveTo(placement.x, placement.y, placement.z, player.getYRot(), 0.0F);
-        if (!level.noCollision(suit, suit.getBoundingBox())) return false;
+        if (!level.noCollision(suit, suit.getBoundingBox()) || !DeckMotion.clear(level, suit.getBoundingBox())) return false;
         suit.setSuitState(state);
         suit.setYRot(player.getYRot());
         if (!settings.enabled() || !level.addFreshEntity(suit)) return false;
@@ -265,8 +265,9 @@ public final class SuitActions {
         }
         if (suit.transitioning()) return false;
         suit.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
-        if (!suit.rearClear(player) || !player.level().noCollision(player,
-                SuitBody.standing().makeBoundingBox(player.position()).deflate(1.0E-6))) {
+        AABB body = SuitBody.standing().makeBoundingBox(player.position()).deflate(1.0E-6);
+        if (!suit.rearClear(player) || !player.level().noCollision(player, body)
+                || !DeckMotion.clear(player.level(), body)) {
             player.displayClientMessage(Component.translatable("message.powerarmor.rear_blocked"), true);
             return false;
         }

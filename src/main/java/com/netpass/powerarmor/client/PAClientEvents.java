@@ -92,6 +92,10 @@ public final class PAClientEvents {
     public static void hideHandDuringService(net.neoforged.neoforge.client.event.RenderHandEvent event) {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
+        if (BoardingCamera.active(Minecraft.getInstance())) {
+            event.setCanceled(true);
+            return;
+        }
         boolean right = (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND)
                 == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
         if (!player.level().getEntitiesOfClass(com.netpass.powerarmor.entity.PowerArmorEntity.class,
